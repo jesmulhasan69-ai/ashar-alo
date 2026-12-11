@@ -64,36 +64,9 @@
       <div class="p-8 space-y-5 text-center">
         <div id="login-error" class="hidden p-2.5 bg-rose-50 text-rose-600 rounded-xl text-xs font-semibold text-center border border-rose-200"></div>
 
-        <div class="text-sm font-bold text-slate-700">আপনার নিবন্ধিত জিমেইল দিয়ে প্রবেশ করুন</div>
-        
-        <!-- Google Sign-In Button -->
-        <div class="flex justify-center pt-2 pb-4">
-          <div id="g_id_onload"
-               data-client_id="1079786436640-qbcu3bb8qp5s02354991m60iqpmi7sso.apps.googleusercontent.com"
-               data-context="signin"
-               data-ux_mode="popup"
-               data-callback="handleCredentialResponse"
-               data-auto_prompt="false">
-          </div>
-          <div class="g_id_signin"
-               data-type="standard"
-               data-shape="rectangular"
-               data-theme="outline"
-               data-text="signin_with"
-               data-size="large"
-               data-logo_alignment="left">
-          </div>
-        </div>
-
-        <!-- App er vitore Gmail login (redirect, popup na) - AppCreator24 WebView e popup kaj kore na, tai eta -->
-        <div class="pt-1 pb-1">
-          <button type="button" onclick="startGmailRedirectLogin()" class="w-full flex items-center justify-center gap-2 px-4 py-3 bg-white border-2 border-indigo-200 hover:border-indigo-400 text-slate-700 rounded-xl text-sm font-bold shadow-sm cursor-pointer">
-            <span style="font-weight:900;color:#4285F4;">G</span> Gmail দিয়ে লগইন — অ্যাপের জন্য
-          </button>
-          <p class="text-[10px] text-slate-500 mt-1.5 leading-relaxed">অ্যাপে উপরের বাটনে সাদা স্ক্রিন আসলে এই বাটনটি চাপ দিন। এটি পপআপ না খুলে সরাসরি Gmail লগইনে নিয়ে যাবে, তারপর আবার পোর্টালে ফিরে আসবে।</p>
-        </div>
-
-        <p class="text-[10px] text-slate-400">লগইন করতে কোনো সমস্যা হলে অ্যাডমিনের সাথে যোগাযোগ করুন।</p>
+        <button type="button" onclick="startGmailRedirectLogin()" class="w-full flex items-center justify-center gap-2 px-4 py-3 bg-white border-2 border-indigo-200 hover:border-indigo-400 text-slate-700 rounded-xl text-sm font-bold shadow-sm cursor-pointer">
+          <span style="font-weight:900;color:#4285F4;">G</span> Sign in with Gmail
+        </button>
       </div>
     </div>
   </div>
@@ -177,12 +150,12 @@
 
             <a href="javascript:void(0)" onclick="menuNavigate('expense-ledger')" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-rose-50/60 hover:bg-rose-100 text-rose-900 border border-rose-200/60 transition">
               <span class="w-7 h-7 rounded-lg bg-rose-100 text-rose-700 flex items-center justify-center"><i class="fa-solid fa-receipt"></i></span>
-              <div><p>৬. খরচ খতিয়ান</p><span class="text-[10px] font-normal text-slate-400">তারিখ অনুযায়ী খরচের লেজার</span></div>
+              <div><p>৬. খরচ হিসাব</p><span class="text-[10px] font-normal text-slate-400">তারিখ অনুযায়ী খরচের হিসাব</span></div>
             </a>
 
             <a href="javascript:void(0)" onclick="menuNavigate('profit-ledger')" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-emerald-50/60 hover:bg-emerald-100 text-emerald-900 border border-emerald-200/60 transition">
               <span class="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center"><i class="fa-solid fa-sack-dollar"></i></span>
-              <div><p>৭. লাভ খতিয়ান</p><span class="text-[10px] font-normal text-slate-400">তারিখ অনুযায়ী লাভের লেজার</span></div>
+              <div><p>৭. লাভ হিসাব</p><span class="text-[10px] font-normal text-slate-400">তারিখ অনুযায়ী লাভের হিসাব</span></div>
             </a>
 
             <a href="javascript:void(0)" onclick="menuNavigate('financial-reports')" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 transition">
@@ -200,12 +173,6 @@
               <div><p>ক্যালকুলেটর (Calculator)</p><span class="text-[10px] font-normal text-slate-400">সহজ আর্থিক গণনা</span></div>
             </a>
 
-            <div id="menu-item-settings" class="pt-2 border-t hidden">
-              <a href="javascript:void(0)" onclick="menuNavigate('settings')" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-gray-50 hover:bg-gray-100 text-slate-700 border border-slate-200 transition">
-                <span class="w-7 h-7 rounded-lg bg-slate-200 text-slate-700 flex items-center justify-center"><i class="fa-solid fa-gear"></i></span>
-                <div><p>সিস্টেম কনফিগারেশন</p><span class="text-[10px] font-normal text-slate-400">ড্রপডাউন ও স্থানান্তর</span></div>
-              </a>
-            </div>
 
             <div class="pt-2 border-t">
               <a href="javascript:void(0)" onclick="menuNavigate('bank-info')" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-blue-50/60 hover:bg-blue-100 text-blue-900 border border-blue-200/60 transition">
@@ -216,7 +183,14 @@
             <div class="pt-2 border-t">
               <a href="javascript:void(0)" onclick="menuNavigate('feedback')" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-amber-50/60 hover:bg-amber-100 text-amber-900 border border-amber-200/60 transition">
                 <span class="w-7 h-7 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center"><i class="fa-solid fa-comments"></i></span>
-                <div><p>মতামত ও পরামর্শ</p><span class="text-[10px] font-normal text-slate-400">আপনার মতামত জানান</span></div>
+                <div><p>অভিযোগ, মতামত ও পরামর্শ</p><span class="text-[10px] font-normal text-slate-400">অভিযোগ, মতামত বা পরামর্শ জানান</span></div>
+                <span id="feedback-count-badge" class="hidden ml-auto px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-bold shrink-0"></span>
+              </a>
+            </div>
+            <div id="menu-item-settings" class="pt-2 border-t hidden">
+              <a href="javascript:void(0)" onclick="menuNavigate('settings')" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-gray-50 hover:bg-gray-100 text-slate-700 border border-slate-200 transition">
+                <span class="w-7 h-7 rounded-lg bg-slate-200 text-slate-700 flex items-center justify-center"><i class="fa-solid fa-gear"></i></span>
+                <div><p>সিস্টেম কনফিগারেশন</p><span class="text-[10px] font-normal text-slate-400">ড্রপডাউন ও স্থানান্তর</span></div>
               </a>
             </div>
           </div>
@@ -238,8 +212,8 @@
             <button type="button" onclick="switchView('investments')" class="flex flex-col items-center gap-1.5 p-3 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 cursor-pointer"><span class="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center text-lg"><i class="fa-solid fa-hand-holding-dollar"></i></span><span class="text-[11px] font-bold text-slate-700">বিনিয়োগ</span></button>
             <button type="button" onclick="switchView('members')" class="flex flex-col items-center gap-1.5 p-3 rounded-xl bg-teal-50 hover:bg-teal-100 border border-teal-200 cursor-pointer"><span class="w-10 h-10 rounded-xl bg-teal-100 text-teal-700 flex items-center justify-center text-lg"><i class="fa-solid fa-users"></i></span><span class="text-[11px] font-bold text-slate-700">সদস্য</span></button>
             <button type="button" onclick="switchView('directors')" class="flex flex-col items-center gap-1.5 p-3 rounded-xl bg-purple-50 hover:bg-purple-100 border border-purple-200 cursor-pointer"><span class="w-10 h-10 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center text-lg"><i class="fa-solid fa-user-tie"></i></span><span class="text-[11px] font-bold text-slate-700">পরিচালক</span></button>
-            <button type="button" onclick="switchView('expense-ledger')" class="flex flex-col items-center gap-1.5 p-3 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 cursor-pointer"><span class="w-10 h-10 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center text-lg"><i class="fa-solid fa-receipt"></i></span><span class="text-[11px] font-bold text-slate-700">খরচ খতিয়ান</span></button>
-            <button type="button" onclick="switchView('profit-ledger')" class="flex flex-col items-center gap-1.5 p-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 cursor-pointer"><span class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-lg"><i class="fa-solid fa-sack-dollar"></i></span><span class="text-[11px] font-bold text-slate-700">লাভ খতিয়ান</span></button>
+            <button type="button" onclick="switchView('expense-ledger')" class="flex flex-col items-center gap-1.5 p-3 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 cursor-pointer"><span class="w-10 h-10 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center text-lg"><i class="fa-solid fa-receipt"></i></span><span class="text-[11px] font-bold text-slate-700">খরচ হিসাব</span></button>
+            <button type="button" onclick="switchView('profit-ledger')" class="flex flex-col items-center gap-1.5 p-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 cursor-pointer"><span class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-lg"><i class="fa-solid fa-sack-dollar"></i></span><span class="text-[11px] font-bold text-slate-700">লাভ হিসাব</span></button>
             <button type="button" onclick="switchView('financial-reports')" class="flex flex-col items-center gap-1.5 p-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 cursor-pointer"><span class="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center text-lg"><i class="fa-solid fa-scale-balanced"></i></span><span class="text-[11px] font-bold text-slate-700">রিপোর্ট</span></button>
           </div>
         </div>
@@ -409,7 +383,7 @@
         </div>
         <div class="bg-white p-5 rounded-2xl border flex justify-between items-center shadow-sm">
           <div>
-            <h3 class="font-bold text-base text-slate-800"><i class="fa-solid fa-receipt text-rose-600 mr-2"></i>খরচ খতিয়ান (Expense Ledger)</h3>
+            <h3 class="font-bold text-base text-slate-800"><i class="fa-solid fa-receipt text-rose-600 mr-2"></i>খরচ হিসাব (Expense Ledger)</h3>
             <p class="text-xs text-slate-500">তারিখ অনুযায়ী সাজানো — পুরনো থেকে নতুন, নিচে সর্বশেষ</p>
           </div>
           <button type="button" onclick="window.print()" class="px-3.5 py-1.5 bg-slate-100 rounded-xl text-xs font-bold text-slate-700 cursor-pointer"><i class="fa-solid fa-print"></i> প্রিন্ট</button>
@@ -435,7 +409,7 @@
         </div>
         <div class="bg-white p-5 rounded-2xl border flex justify-between items-center shadow-sm">
           <div>
-            <h3 class="font-bold text-base text-slate-800"><i class="fa-solid fa-sack-dollar text-emerald-600 mr-2"></i>লাভ খতিয়ান (Profit Ledger)</h3>
+            <h3 class="font-bold text-base text-slate-800"><i class="fa-solid fa-sack-dollar text-emerald-600 mr-2"></i>লাভ হিসাব (Profit Ledger)</h3>
             <p class="text-xs text-slate-500">তারিখ অনুযায়ী সাজানো — পুরনো থেকে নতুন, নিচে সর্বশেষ</p>
           </div>
           <button type="button" onclick="window.print()" class="px-3.5 py-1.5 bg-slate-100 rounded-xl text-xs font-bold text-slate-700 cursor-pointer"><i class="fa-solid fa-print"></i> প্রিন্ট</button>
@@ -467,10 +441,20 @@
           <div class="flex justify-between items-center"><span class="text-slate-500 font-bold">বর্তমান স্থিতি</span><b id="bank-info-ucb-balance" class="text-emerald-700 font-mono text-base">৳ ০</b></div>
           <button type="button" onclick="copyBankAccountNo()" class="w-full py-2.5 bg-blue-700 hover:bg-blue-800 text-white rounded-xl text-xs font-bold shadow cursor-pointer"><i class="fa-regular fa-copy mr-1"></i> হিসাব নম্বর কপি করুন</button>
         </div>
+        <div id="bank-add-form" class="bg-white p-5 rounded-2xl border shadow-sm space-y-3 hidden">
+          <h4 class="font-bold text-sm text-slate-800 border-b pb-2 flex items-center gap-2"><i class="fa-solid fa-building-columns text-blue-600"></i> নতুন ব্যাংক হিসাব যোগ করুন</h4>
+          <form onsubmit="addBankAccount(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <div><label class="block font-bold text-slate-700 mb-1">ব্যাংক *</label><input id="newBankName" required placeholder="যেমন: Dutch-Bangla Bank" class="w-full p-2.5 border rounded-xl font-semibold outline-none" /></div>
+            <div><label class="block font-bold text-slate-700 mb-1">শাখা</label><input id="newBankBranch" placeholder="যেমন: হাটহাজারী শাখা" class="w-full p-2.5 border rounded-xl font-semibold outline-none" /></div>
+            <div><label class="block font-bold text-slate-700 mb-1">হিসাব নম্বর *</label><input id="newBankAccNo" required placeholder="হিসাব নম্বর লিখুন" class="w-full p-2.5 border rounded-xl font-mono font-semibold outline-none" /></div>
+            <div><label class="block font-bold text-slate-700 mb-1">হিসাবের নাম (হোল্ডার)</label><input id="newBankHolders" placeholder="হিসাবধারীদের নাম" class="w-full p-2.5 border rounded-xl font-semibold outline-none" /></div>
+            <div class="sm:col-span-2"><button type="submit" class="w-full py-2.5 bg-blue-700 hover:bg-blue-800 text-white rounded-xl text-xs font-bold shadow cursor-pointer">ব্যাংক হিসাব যোগ করুন</button></div>
+          </form>
+        </div>
         <div class="bg-white rounded-2xl border overflow-x-auto shadow-sm">
           <table class="w-full text-xs text-left">
             <thead class="bg-slate-100 border-b text-slate-600 font-bold">
-              <tr><th class="p-3">ব্যাংক</th><th class="p-3">হিসাব নম্বর</th><th class="p-3">শাখা</th><th class="p-3 text-right">স্থিতি</th></tr>
+              <tr><th class="p-3">ব্যাংক</th><th class="p-3">হিসাব নম্বর</th><th class="p-3">শাখা</th><th class="p-3 text-right">স্থিতি</th><th class="p-3 text-center">অ্যাকশন</th></tr>
             </thead>
             <tbody id="bank-info-body" class="divide-y divide-slate-100"></tbody>
           </table>
@@ -480,16 +464,17 @@
       <!-- VIEW: FEEDBACK -->
       <div id="view-feedback" class="hidden space-y-4">
         <div class="bg-white p-5 rounded-2xl border shadow-sm">
-          <h3 class="font-bold text-base text-slate-800 flex items-center gap-2"><i class="fa-solid fa-comments text-amber-600"></i>মতামত ও পরামর্শ</h3>
-          <p class="text-xs text-slate-500 mt-1">সমিতির সেবা নিয়ে আপনার মতামত বা পরামর্শ লিখুন — অ্যাডমিন তা দেখতে পাবেন।</p>
+          <h3 class="font-bold text-base text-slate-800 flex items-center gap-2"><i class="fa-solid fa-comments text-amber-600"></i>অভিযোগ, মতামত ও পরামর্শ</h3>
+          <p class="text-xs text-slate-500 mt-1">সমিতির সেবা নিয়ে আপনার অভিযোগ, মতামত বা পরামর্শ লিখুন — অ্যাডমিন অ্যাপেই দেখতে পাবেন।</p>
           <form onsubmit="submitFeedback(event)" class="mt-4 space-y-3">
+            <div><label class="block font-bold text-slate-700 mb-1 text-xs">ধরন *</label><select id="fb-type" class="w-full p-2.5 border rounded-xl text-sm font-bold bg-slate-50 outline-none"><option value="অভিযোগ">অভিযোগ</option><option value="মতামত" selected>মতামত</option><option value="পরামর্শ">পরামর্শ</option></select></div>
             <div><label class="block font-bold text-slate-700 mb-1 text-xs">আপনার নাম</label><input id="fb-name" required placeholder="আপনার নাম লিখুন" class="w-full p-2.5 border rounded-xl text-sm outline-none" /></div>
-            <div><label class="block font-bold text-slate-700 mb-1 text-xs">মতামত / পরামর্শ *</label><textarea id="fb-message" required rows="4" placeholder="আপনার মতামত লিখুন..." class="w-full p-2.5 border rounded-xl text-sm outline-none"></textarea></div>
-            <button type="submit" class="w-full py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold shadow cursor-pointer">মতামত পাঠান</button>
+            <div><label class="block font-bold text-slate-700 mb-1 text-xs">বিস্তারিত *</label><textarea id="fb-message" required rows="4" placeholder="আপনার অভিযোগ, মতামত বা পরামর্শ লিখুন..." class="w-full p-2.5 border rounded-xl text-sm outline-none"></textarea></div>
+            <button type="submit" class="w-full py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold shadow cursor-pointer">জমা দিন</button>
           </form>
         </div>
         <div class="bg-white p-5 rounded-2xl border shadow-sm">
-          <h4 class="font-bold text-sm text-slate-800 border-b pb-2">সাম্প্রতিক মতামতসমূহ</h4>
+          <h4 class="font-bold text-sm text-slate-800 border-b pb-2">সাম্প্রতিক অভিযোগ ও মতামতসমূহ</h4>
           <div id="feedback-list" class="space-y-2 text-xs mt-3"></div>
         </div>
       </div>
@@ -731,7 +716,7 @@
   </div>
 
   <!-- BOTTOM FOOTER NAV (স্ক্যানার মাঝখানে) -->
-  <nav class="fixed bottom-0 left-0 right-0 z-50 bg-white border-t border-slate-200 shadow-[0_-2px_12px_rgba(0,0,0,0.10)] no-print">
+  <nav id="bottom-nav" class="fixed bottom-0 left-0 right-0 z-50 bg-white border-t border-slate-200 shadow-[0_-2px_12px_rgba(0,0,0,0.10)] no-print hidden">
     <div class="max-w-7xl mx-auto grid grid-cols-5 items-end text-center">
       <button type="button" onclick="switchView('home')" class="flex flex-col items-center gap-0.5 py-2 text-indigo-700 cursor-pointer"><i class="fa-solid fa-house text-lg"></i><span class="text-[10px] font-bold">হোম</span></button>
       <button type="button" onclick="openInvoiceModal()" class="flex flex-col items-center gap-0.5 py-2 text-slate-600 hover:text-indigo-700 cursor-pointer"><i class="fa-solid fa-file-invoice-dollar text-lg"></i><span class="text-[10px] font-bold">ভাউচার</span></button>
@@ -973,24 +958,40 @@
   <!-- MODAL: Smart ID Card -->
   <div id="idcard-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 p-4 no-print">
     <div class="bg-white rounded-2xl w-full max-w-md p-4 space-y-3 max-h-[92vh] overflow-y-auto">
-      <div id="idcard-print" style="background:#ffffff;border:2px solid #4338ca;border-radius:16px;overflow:hidden;font-family:inherit;">
-        <div style="background:#1e1b4b;color:#ffffff;text-align:center;padding:14px 10px;">
-          <p style="font-weight:700;font-size:15px;margin:0;">আশার আলো সমবায় সমিতি লিঃ</p>
-          <p style="font-size:11px;color:#c7d2fe;margin:2px 0 0;">পূর্ব গুমানমর্দ্দন, হাটহাজারী, চট্টগ্রাম</p>
-          <span style="display:inline-block;margin-top:8px;background:#f59e0b;color:#1e1b4b;font-size:10px;font-weight:700;padding:2px 10px;border-radius:999px;">স্মার্ট আইডি কার্ড</span>
+      <div id="idcard-print" style="background:#ffffff;border-radius:16px;overflow:hidden;font-family:inherit;">
+        <div style="background:linear-gradient(135deg,#1e1b4b 0%,#4338ca 55%,#0e7490 100%);border-radius:14px;padding:16px;color:#ffffff;">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+            <div>
+              <p style="font-weight:700;font-size:15px;margin:0;">আশার আলো সমবায় সমিতি লিঃ</p>
+              <p style="font-size:10px;color:#c7d2fe;margin:2px 0 0;">পূর্ব গুমানমর্দ্দন, হাটহাজারী, চট্টগ্রাম</p>
+            </div>
+            <span style="background:#f59e0b;color:#1e1b4b;font-size:9px;font-weight:700;padding:3px 8px;border-radius:999px;white-space:nowrap;">SMART ID CARD</span>
+          </div>
+          <div style="margin-top:14px;width:46px;height:34px;border-radius:6px;background:linear-gradient(135deg,#fde68a,#fbbf24 45%,#b45309);border:1px solid #92400e;position:relative;overflow:hidden;">
+            <div style="position:absolute;left:0;right:0;top:50%;height:1px;background:#92400e;opacity:.55;"></div>
+            <div style="position:absolute;top:0;bottom:0;left:50%;width:1px;background:#92400e;opacity:.55;"></div>
+            <div style="position:absolute;left:7px;top:4px;bottom:4px;width:9px;border:1px solid #92400e;border-radius:3px;opacity:.55;"></div>
+            <div style="position:absolute;right:7px;top:4px;bottom:4px;width:9px;border:1px solid #92400e;border-radius:3px;opacity:.55;"></div>
+          </div>
+          <div style="display:flex;align-items:center;gap:12px;margin-top:12px;">
+            <img id="idcard-photo" src="" alt="" style="width:64px;height:64px;border-radius:999px;object-fit:cover;border:2px solid #f59e0b;flex-shrink:0;" />
+            <div style="flex:1;min-width:0;">
+              <p id="idcard-name" style="font-weight:700;font-size:16px;color:#ffffff;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></p>
+              <p id="idcard-role" style="font-size:12px;color:#fde68a;font-weight:700;margin:2px 0 0;"></p>
+            </div>
+            <div style="background:#ffffff;border-radius:8px;padding:4px;width:72px;height:72px;flex-shrink:0;">
+              <div id="idcard-qr" style="width:64px;height:64px;"></div>
+            </div>
+          </div>
+          <div style="display:flex;justify-content:space-between;gap:8px;margin-top:14px;">
+            <div><p style="font-size:9px;color:#c7d2fe;margin:0;letter-spacing:1px;">কার্ড নং</p><p id="idcard-number" style="font-family:monospace;font-size:15px;font-weight:700;letter-spacing:2px;margin:2px 0 0;"></p></div>
+            <div style="text-align:right;"><p style="font-size:9px;color:#c7d2fe;margin:0;letter-spacing:1px;">VALID FROM</p><p id="idcard-valid" style="font-size:13px;font-weight:700;margin:2px 0 0;"></p></div>
+          </div>
         </div>
-        <div style="padding:16px 14px 12px;text-align:center;">
-          <img id="idcard-photo" src="" alt="" style="width:84px;height:84px;border-radius:999px;object-fit:cover;border:3px solid #4338ca;margin:0 auto;display:block;" />
-          <p id="idcard-name" style="font-weight:700;font-size:17px;color:#1e293b;margin:8px 0 0;"></p>
-          <p id="idcard-role" style="font-size:12px;color:#4338ca;font-weight:700;margin:2px 0 0;"></p>
-        </div>
-        <div id="idcard-details" style="padding:0 16px 12px;font-size:13px;color:#334155;"></div>
-        <div style="text-align:center;padding:0 0 12px;">
-          <div id="idcard-qr" style="width:96px;height:96px;margin:0 auto;"></div>
-          <p style="font-size:10px;color:#64748b;margin:6px 0 0;">QR স্ক্যান করে কার্ডটি যাচাই করুন</p>
-        </div>
+        <div id="idcard-details" style="padding:12px 16px 4px;font-size:13px;color:#334155;"></div>
         <div style="background:#f1f5f9;text-align:center;font-size:10px;color:#64748b;padding:8px;">এই কার্ডটি আশার আলো সমবায় সমিতি লিমিটেডের সম্পত্তি</div>
       </div>
+
       <div class="flex gap-2">
         <button type="button" onclick="downloadIdCard()" class="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow cursor-pointer"><i class="fa-solid fa-download mr-1"></i> কার্ড ডাউনলোড করুন</button>
         <button type="button" onclick="closeModal('idcard-modal')" class="px-4 py-2.5 bg-slate-100 rounded-xl text-xs font-bold cursor-pointer">বন্ধ করুন</button>
@@ -1234,6 +1235,7 @@
         });
       }
 
+      if (data.feedbacks && data.feedbacks.length > 0) { state.feedbacks = data.feedbacks.map(f => ({ name: f.name || f["নাম"] || "", message: f.message || f["মতামত"] || f["অভিযোগ"] || "", date: f.date || f["তারিখ"] || "", type: f.type || f["ধরন"] || "মতামত" })); }
       recalculateBalances(); saveStateToStorage(); renderAll(); openPendingIdCard();
     }
 
@@ -1272,6 +1274,7 @@
       document.getElementById("full-login-screen").style.display = "none";
       document.getElementById("main-dashboard-app").classList.remove("hidden");
       document.getElementById("main-dashboard-app").style.display = "flex";
+      const _bn = document.getElementById("bottom-nav"); if (_bn) _bn.classList.remove("hidden");
 
       if (!state.visitorLog) state.visitorLog = [];
       const timeNow = new Date().toLocaleTimeString('bn-BD');
@@ -1520,7 +1523,9 @@
       const bal = (state.bankBalances && state.bankBalances["UCB Bank PLC"]) || 0;
       const el = document.getElementById("bank-info-ucb-balance"); if (el) el.innerText = formatBDT(bal);
       const tbody = document.getElementById("bank-info-body"); if (!tbody) return; tbody.innerHTML = '';
-      (state.bankAccounts || []).forEach(b => { const bb = (state.bankBalances || {})[b.name] || 0; tbody.innerHTML += `<tr class="hover:bg-slate-50 transition"><td class="p-3 font-bold">${b.name}</td><td class="p-3 font-mono font-bold text-indigo-700">${b.accNo || '-'}</td><td class="p-3">${b.branch || '-'}</td><td class="p-3 text-right font-bold font-mono">${formatBDT(bb)}</td></tr>`; });
+      const _isAdmin = currentUser && currentUser.role === "ADMIN";
+      const _form = document.getElementById("bank-add-form"); if (_form) _form.classList.toggle("hidden", !_isAdmin);
+      (state.bankAccounts || []).forEach(b => { const bb = (state.bankBalances || {})[b.name] || 0; const _canDel = _isAdmin && (b.id || "").indexOf("bank_") === 0; tbody.innerHTML += `<tr class="hover:bg-slate-50 transition"><td class="p-3 font-bold">${b.name}</td><td class="p-3 font-mono font-bold text-indigo-700">${b.accNo || '-'}</td><td class="p-3">${b.branch || '-'}</td><td class="p-3 text-right font-bold font-mono">${formatBDT(bb)}</td><td class="p-3 text-center">${_canDel ? `<button type="button" onclick="deleteBankAccount('${b.id}')" title="ডিলিট" class="p-1 text-slate-400 hover:text-rose-600 text-xs cursor-pointer"><i class="fa-solid fa-trash-can"></i></button>` : '-'}</td></tr>`; });
     }
     function copyBankAccountNo() {
       const no = "0883201000063726";
@@ -1532,25 +1537,32 @@
       const box = document.getElementById("feedback-list"); if (!box) return;
       const nameInput = document.getElementById("fb-name");
       if (nameInput && !nameInput.value && currentUser && currentUser.name) nameInput.value = currentUser.name;
+      const badge = document.getElementById("feedback-count-badge");
+      if (badge) { const n = (state.feedbacks || []).length; badge.innerText = n; badge.classList.toggle("hidden", n === 0); }
       const list = (state.feedbacks || []).slice().reverse();
-      if (list.length === 0) { box.innerHTML = '<p class="text-slate-400">এখনো কোনো মতামত আসেনি।</p>'; return; }
+      if (list.length === 0) { box.innerHTML = '<p class="text-slate-400">এখনো কোনো অভিযোগ বা মতামত আসেনি।</p>'; return; }
       box.innerHTML = '';
-      list.forEach(f => { box.innerHTML += `<div class="bg-slate-50 p-3 border rounded-xl"><div class="flex justify-between text-slate-500"><b class="text-indigo-700">${escHtml(f.name)}</b><span>${escHtml(f.date)}</span></div><p class="text-slate-700 mt-1 whitespace-pre-line">${escHtml(f.message)}</p></div>`; });
+      list.forEach(f => {
+        const t = f.type || "মতামত";
+        const tc = t === "অভিযোগ" ? "bg-rose-100 text-rose-700 border-rose-200" : (t === "পরামর্শ" ? "bg-emerald-100 text-emerald-700 border-emerald-200" : "bg-indigo-100 text-indigo-700 border-indigo-200");
+        box.innerHTML += `<div class="bg-slate-50 p-3 border rounded-xl"><div class="flex justify-between items-center text-slate-500"><span><span class="px-1.5 py-0.5 rounded text-[10px] font-bold border ${tc}">${escHtml(t)}</span> <b class="text-indigo-700">${escHtml(f.name)}</b></span><span>${escHtml(f.date)}</span></div><p class="text-slate-700 mt-1 whitespace-pre-line">${escHtml(f.message)}</p></div>`;
+      });
     }
     function submitFeedback(e) {
       e.preventDefault();
+      const type = document.getElementById("fb-type").value;
       const name = document.getElementById("fb-name").value.trim(); const msg = document.getElementById("fb-message").value.trim();
       if (!name || !msg) return;
       const date = new Date().toISOString().split('T')[0];
       if (!state.feedbacks) state.feedbacks = [];
-      state.feedbacks.push({ name: name, message: msg, date: date });
+      state.feedbacks.push({ name: name, message: msg, date: date, type: type });
       saveStateToStorage(); renderFeedbacks();
       document.getElementById("fb-message").value = "";
       if (API_URL && !API_URL.includes("your-script-id")) {
-        const qp = new URLSearchParams({ action: "save_feedback", name: name, message: msg, date: date, _t: Date.now() });
+        const qp = new URLSearchParams({ action: "save_feedback", type: type, name: name, message: msg, date: date, recipientEmail: OFFICIAL_EMAIL, adminEmail: OFFICIAL_EMAIL, _t: Date.now() });
         const s = document.createElement('script'); s.src = `${API_URL}?${qp.toString()}`; document.body.appendChild(s);
       }
-      alert("ধন্যবাদ! আপনার মতামত জমা হয়েছে।");
+      alert("ধন্যবাদ! আপনার " + type + " জমা হয়েছে — অ্যাডমিন অ্যাপে দেখতে পাবেন।");
     }
     let scannerStream = null, scannerDetector = null, scannerRunning = false;
     function openScanner() { document.getElementById("scanner-result").innerHTML = ''; document.getElementById("scanner-manual").value = ''; openModal("scanner-modal"); startScanner(); }
@@ -1607,18 +1619,18 @@
       document.getElementById("idcard-photo").src = p.photoUrl || ("https://ui-avatars.com/api/?name=" + encodeURIComponent(p.name) + "&background=4338ca&color=fff");
       document.getElementById("idcard-name").innerText = p.name;
       document.getElementById("idcard-role").innerText = isDirector ? ("পরিচালক — " + (p.designation || "পরিচালক")) : "সাধারণ সদস্য";
+      document.getElementById("idcard-number").innerText = p.id;
+      document.getElementById("idcard-valid").innerText = p.joiningDate || "-";
       const rows = [
-        ["আইডি", p.id],
         ["মোবাইল", p.mobile || "-"],
         ["ইমেইল", p.email || "-"],
         ["NID", p.nid || "-"],
-        ["যোগদানের তারিখ", p.joiningDate || "-"],
         [isDirector ? "শেয়ার মূলধন" : "মোট সঞ্চয়", formatBDT(isDirector ? p.shareCapital : p.totalSavings)]
       ];
       document.getElementById("idcard-details").innerHTML = rows.map(r => `<div style="display:flex;justify-content:space-between;gap:12px;border-bottom:1px dashed #e2e8f0;padding:6px 0;"><span style="color:#64748b;font-weight:700;">${r[0]}</span><b style="color:#1e293b;text-align:right;">${r[1]}</b></div>`).join("");
       openModal("idcard-modal");
       const qrBox = document.getElementById("idcard-qr"); qrBox.innerHTML = "";
-      if (typeof QRCode !== "undefined") new QRCode(qrBox, { text: personCardUrl(id), width: 96, height: 96, colorDark: "#1e1b4b", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.M });
+      if (typeof QRCode !== "undefined") new QRCode(qrBox, { text: personCardUrl(id), width: 64, height: 64, colorDark: "#1e1b4b", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.M });
       window._currentIdCard = { id: id, name: p.name };
     }
     function downloadIdCard() {
@@ -1640,6 +1652,25 @@
         if (history.replaceState) { try { const u = new URL(location.href); u.searchParams.delete("id"); history.replaceState(null, "", u.pathname + u.search); } catch(e) {} }
         openIdCard(pid);
       }
+    }
+    function addBankAccount(e) {
+      e.preventDefault();
+      const name = document.getElementById("newBankName").value.trim();
+      const accNo = document.getElementById("newBankAccNo").value.trim();
+      const branch = document.getElementById("newBankBranch").value.trim();
+      const holders = document.getElementById("newBankHolders").value.trim();
+      if (!name || !accNo) return;
+      if ((state.bankAccounts || []).some(b => b.accNo === accNo)) { alert("এই হিসাব নম্বরটি আগেই যোগ করা আছে।"); return; }
+      if (!state.bankAccounts) state.bankAccounts = [];
+      state.bankAccounts.push({ id: "bank_" + Date.now(), name: name, accNo: accNo, branch: branch, holders: holders });
+      saveStateToStorage(); renderAll();
+      ["newBankName", "newBankBranch", "newBankAccNo", "newBankHolders"].forEach(id => document.getElementById(id).value = "");
+      alert("নতুন ব্যাংক হিসাব যোগ হয়েছে।");
+    }
+    function deleteBankAccount(id) {
+      if (!confirm("এই ব্যাংক হিসাবটি মুছে ফেলতে চান?")) return;
+      state.bankAccounts = (state.bankAccounts || []).filter(b => b.id !== id);
+      saveStateToStorage(); renderAll();
     }
     function renderInvestments() {
       const tbody = document.getElementById("investment-table-body");
