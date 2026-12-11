@@ -11,6 +11,9 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
   <!-- Chart.js -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <!-- QR Code generator + ID card download -->
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
   
   <!-- Google Sign-In Library -->
   <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -24,10 +27,10 @@
       #printable-receipt, #printable-receipt *, 
       #printable-ledger, #printable-ledger *, 
       #printable-reports, #printable-reports *, 
-      #printable-notice, #printable-notice * { 
+      #printable-notice, #printable-notice *, #idcard-print, #idcard-print * { 
         visibility: visible !important; 
       }
-      #printable-receipt, #printable-ledger, #printable-reports, #printable-notice {
+      #printable-receipt, #printable-ledger, #printable-reports, #printable-notice, #idcard-print {
         position: absolute !important; 
         left: 0 !important; 
         top: 0 !important; 
@@ -80,6 +83,14 @@
                data-size="large"
                data-logo_alignment="left">
           </div>
+        </div>
+
+        <!-- App er vitore Gmail login (redirect, popup na) - AppCreator24 WebView e popup kaj kore na, tai eta -->
+        <div class="pt-1 pb-1">
+          <button type="button" onclick="startGmailRedirectLogin()" class="w-full flex items-center justify-center gap-2 px-4 py-3 bg-white border-2 border-indigo-200 hover:border-indigo-400 text-slate-700 rounded-xl text-sm font-bold shadow-sm cursor-pointer">
+            <span style="font-weight:900;color:#4285F4;">G</span> Gmail দিয়ে লগইন — অ্যাপের জন্য
+          </button>
+          <p class="text-[10px] text-slate-500 mt-1.5 leading-relaxed">অ্যাপে উপরের বাটনে সাদা স্ক্রিন আসলে এই বাটনটি চাপ দিন। এটি পপআপ না খুলে সরাসরি Gmail লগইনে নিয়ে যাবে, তারপর আবার পোর্টালে ফিরে আসবে।</p>
         </div>
 
         <p class="text-[10px] text-slate-400">লগইন করতে কোনো সমস্যা হলে অ্যাডমিনের সাথে যোগাযোগ করুন।</p>
@@ -164,6 +175,16 @@
               <div><p>৫. সাধারণ সদস্য তালিকা</p><span class="text-[10px] font-normal text-slate-400">সদস্য ও ডিজিটাল পাসবুক</span></div>
             </a>
 
+            <a href="javascript:void(0)" onclick="menuNavigate('expense-ledger')" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-rose-50/60 hover:bg-rose-100 text-rose-900 border border-rose-200/60 transition">
+              <span class="w-7 h-7 rounded-lg bg-rose-100 text-rose-700 flex items-center justify-center"><i class="fa-solid fa-receipt"></i></span>
+              <div><p>৬. খরচ খতিয়ান</p><span class="text-[10px] font-normal text-slate-400">তারিখ অনুযায়ী খরচের লেজার</span></div>
+            </a>
+
+            <a href="javascript:void(0)" onclick="menuNavigate('profit-ledger')" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-emerald-50/60 hover:bg-emerald-100 text-emerald-900 border border-emerald-200/60 transition">
+              <span class="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center"><i class="fa-solid fa-sack-dollar"></i></span>
+              <div><p>৭. লাভ খতিয়ান</p><span class="text-[10px] font-normal text-slate-400">তারিখ অনুযায়ী লাভের লেজার</span></div>
+            </a>
+
             <a href="javascript:void(0)" onclick="menuNavigate('financial-reports')" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 transition">
               <span class="w-7 h-7 rounded-lg bg-indigo-200 text-indigo-800 flex items-center justify-center"><i class="fa-solid fa-scale-balanced"></i></span>
               <div><p>মাসভিত্তিক আর্থিক রিপোর্ট</p><span class="text-[10px] font-normal text-indigo-600">প্রাপ্তি-পরিশোধ, লাভ-ক্ষতি ও ব্যালেন্স শিট</span></div>
@@ -185,16 +206,43 @@
                 <div><p>সিস্টেম কনফিগারেশন</p><span class="text-[10px] font-normal text-slate-400">ড্রপডাউন ও স্থানান্তর</span></div>
               </a>
             </div>
+
+            <div class="pt-2 border-t">
+              <a href="javascript:void(0)" onclick="menuNavigate('bank-info')" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-blue-50/60 hover:bg-blue-100 text-blue-900 border border-blue-200/60 transition">
+                <span class="w-7 h-7 rounded-lg bg-blue-100 text-blue-700 flex items-center justify-center"><i class="fa-solid fa-building-columns"></i></span>
+                <div><p>ব্যাংক হিসাব তথ্য</p><span class="text-[10px] font-normal text-slate-400">UCB Bank, হাটহাজারী শাখা</span></div>
+              </a>
+            </div>
+            <div class="pt-2 border-t">
+              <a href="javascript:void(0)" onclick="menuNavigate('feedback')" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-amber-50/60 hover:bg-amber-100 text-amber-900 border border-amber-200/60 transition">
+                <span class="w-7 h-7 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center"><i class="fa-solid fa-comments"></i></span>
+                <div><p>মতামত ও পরামর্শ</p><span class="text-[10px] font-normal text-slate-400">আপনার মতামত জানান</span></div>
+              </a>
+            </div>
           </div>
         </div>
       </div>
     </div>
 
     <!-- MAIN BODY -->
-    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 w-full flex-1 no-print">
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-28 w-full flex-1 no-print">
 
       <!-- VIEW 0: HOME -->
       <div id="view-home" class="space-y-6">
+        <div class="bg-white p-4 rounded-2xl border shadow-sm">
+          <h3 class="font-bold text-sm text-slate-800">প্রধান সার্ভিসগুলো</h3>
+          <p class="text-[11px] text-slate-500">হোমপেজ থেকেই পাবেন সব সার্ভিস</p>
+          <div class="grid grid-cols-4 gap-3 mt-3 text-center">
+            <button type="button" onclick="openInvoiceModal()" class="flex flex-col items-center gap-1.5 p-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 cursor-pointer"><span class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-lg"><i class="fa-solid fa-file-invoice-dollar"></i></span><span class="text-[11px] font-bold text-slate-700">ভাউচার</span></button>
+            <button type="button" onclick="switchView('cashbook')" class="flex flex-col items-center gap-1.5 p-3 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 cursor-pointer"><span class="w-10 h-10 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center text-lg"><i class="fa-solid fa-money-bill-wave"></i></span><span class="text-[11px] font-bold text-slate-700">ক্যাশ ও ব্যাংক</span></button>
+            <button type="button" onclick="switchView('investments')" class="flex flex-col items-center gap-1.5 p-3 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 cursor-pointer"><span class="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center text-lg"><i class="fa-solid fa-hand-holding-dollar"></i></span><span class="text-[11px] font-bold text-slate-700">বিনিয়োগ</span></button>
+            <button type="button" onclick="switchView('members')" class="flex flex-col items-center gap-1.5 p-3 rounded-xl bg-teal-50 hover:bg-teal-100 border border-teal-200 cursor-pointer"><span class="w-10 h-10 rounded-xl bg-teal-100 text-teal-700 flex items-center justify-center text-lg"><i class="fa-solid fa-users"></i></span><span class="text-[11px] font-bold text-slate-700">সদস্য</span></button>
+            <button type="button" onclick="switchView('directors')" class="flex flex-col items-center gap-1.5 p-3 rounded-xl bg-purple-50 hover:bg-purple-100 border border-purple-200 cursor-pointer"><span class="w-10 h-10 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center text-lg"><i class="fa-solid fa-user-tie"></i></span><span class="text-[11px] font-bold text-slate-700">পরিচালক</span></button>
+            <button type="button" onclick="switchView('expense-ledger')" class="flex flex-col items-center gap-1.5 p-3 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 cursor-pointer"><span class="w-10 h-10 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center text-lg"><i class="fa-solid fa-receipt"></i></span><span class="text-[11px] font-bold text-slate-700">খরচ খতিয়ান</span></button>
+            <button type="button" onclick="switchView('profit-ledger')" class="flex flex-col items-center gap-1.5 p-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 cursor-pointer"><span class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-lg"><i class="fa-solid fa-sack-dollar"></i></span><span class="text-[11px] font-bold text-slate-700">লাভ খতিয়ান</span></button>
+            <button type="button" onclick="switchView('financial-reports')" class="flex flex-col items-center gap-1.5 p-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 cursor-pointer"><span class="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center text-lg"><i class="fa-solid fa-scale-balanced"></i></span><span class="text-[11px] font-bold text-slate-700">রিপোর্ট</span></button>
+          </div>
+        </div>
         <div class="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-3.5">
           <div class="p-4 rounded-2xl bg-gradient-to-br from-purple-50 to-indigo-50/40 border border-purple-200 shadow-sm flex items-center justify-between">
             <div><p class="text-[10px] font-bold text-purple-700 uppercase tracking-wider">পরিচালক সংখ্যা</p><h3 id="stat-directors" class="text-base sm:text-xl font-bold text-purple-900 mt-1">০ জন</h3></div>
@@ -324,7 +372,7 @@
         <div class="bg-white rounded-2xl border overflow-x-auto shadow-sm">
           <table class="w-full text-xs text-left">
             <thead class="bg-slate-50 border-b text-slate-600 font-bold">
-              <tr><th class="p-3.5">ছবি, আইডি ও নাম</th><th class="p-3.5">যোগদানের তারিখ</th><th class="p-3.5">মোবাইল ও ইমেইল</th><th class="p-3.5 text-right">মোট সঞ্চয় জমা</th><th class="p-3.5 text-center">অ্যাকশন</th></tr>
+              <tr><th class="p-3.5">ছবি, আইডি ও নাম</th><th class="p-3.5">যোগদানের তারিখ</th><th class="p-3.5">মোবাইল ও ইমেইল</th><th class="p-3.5 text-right">মোট সঞ্চয় জমা</th><th class="p-3.5 text-center">QR কোড</th><th class="p-3.5 text-center">অ্যাকশন</th></tr>
             </thead>
             <tbody id="members-body" class="divide-y divide-slate-100"></tbody>
           </table>
@@ -347,6 +395,102 @@
             </thead>
             <tbody id="cashbook-body" class="divide-y divide-slate-100"></tbody>
           </table>
+        </div>
+      </div>
+
+      <!-- VIEW: EXPENSE LEDGER -->
+      <div id="view-expense-ledger" class="hidden space-y-4">
+        <div class="bg-gradient-to-r from-rose-800 to-red-900 text-white p-5 rounded-2xl shadow-sm flex items-center justify-between">
+          <div>
+            <p class="text-xs font-bold text-rose-200 uppercase">সর্বমোট খরচ</p>
+            <h3 id="stat-expense-total-card" class="text-2xl font-extrabold text-amber-300 mt-1">৳ ০</h3>
+          </div>
+          <div class="w-12 h-12 rounded-xl bg-white/10 flex items-center justify-center text-xl text-rose-300"><i class="fa-solid fa-receipt"></i></div>
+        </div>
+        <div class="bg-white p-5 rounded-2xl border flex justify-between items-center shadow-sm">
+          <div>
+            <h3 class="font-bold text-base text-slate-800"><i class="fa-solid fa-receipt text-rose-600 mr-2"></i>খরচ খতিয়ান (Expense Ledger)</h3>
+            <p class="text-xs text-slate-500">তারিখ অনুযায়ী সাজানো — পুরনো থেকে নতুন, নিচে সর্বশেষ</p>
+          </div>
+          <button type="button" onclick="window.print()" class="px-3.5 py-1.5 bg-slate-100 rounded-xl text-xs font-bold text-slate-700 cursor-pointer"><i class="fa-solid fa-print"></i> প্রিন্ট</button>
+        </div>
+        <div class="bg-white rounded-2xl border overflow-x-auto shadow-sm">
+          <table class="w-full text-xs text-left">
+            <thead class="bg-slate-100 border-b text-slate-600 font-bold">
+              <tr><th class="p-3">তারিখ</th><th class="p-3">ভাউচার নং</th><th class="p-3">হিসাব / ব্যক্তি</th><th class="p-3">হিসাব খাত</th><th class="p-3">মাধ্যম</th><th class="p-3 text-right text-rose-600">খরচ</th><th class="p-3 text-right font-bold">মোট খরচ</th></tr>
+            </thead>
+            <tbody id="expense-ledger-body" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- VIEW: PROFIT LEDGER -->
+      <div id="view-profit-ledger" class="hidden space-y-4">
+        <div class="bg-gradient-to-r from-emerald-800 to-teal-900 text-white p-5 rounded-2xl shadow-sm flex items-center justify-between">
+          <div>
+            <p class="text-xs font-bold text-emerald-200 uppercase">সর্বমোট লাভ</p>
+            <h3 id="stat-profit-total-card" class="text-2xl font-extrabold text-amber-300 mt-1">৳ ০</h3>
+          </div>
+          <div class="w-12 h-12 rounded-xl bg-white/10 flex items-center justify-center text-xl text-emerald-300"><i class="fa-solid fa-sack-dollar"></i></div>
+        </div>
+        <div class="bg-white p-5 rounded-2xl border flex justify-between items-center shadow-sm">
+          <div>
+            <h3 class="font-bold text-base text-slate-800"><i class="fa-solid fa-sack-dollar text-emerald-600 mr-2"></i>লাভ খতিয়ান (Profit Ledger)</h3>
+            <p class="text-xs text-slate-500">তারিখ অনুযায়ী সাজানো — পুরনো থেকে নতুন, নিচে সর্বশেষ</p>
+          </div>
+          <button type="button" onclick="window.print()" class="px-3.5 py-1.5 bg-slate-100 rounded-xl text-xs font-bold text-slate-700 cursor-pointer"><i class="fa-solid fa-print"></i> প্রিন্ট</button>
+        </div>
+        <div class="bg-white rounded-2xl border overflow-x-auto shadow-sm">
+          <table class="w-full text-xs text-left">
+            <thead class="bg-slate-100 border-b text-slate-600 font-bold">
+              <tr><th class="p-3">তারিখ</th><th class="p-3">ভাউচার নং</th><th class="p-3">হিসাব / ব্যক্তি</th><th class="p-3">হিসাব খাত</th><th class="p-3">মাধ্যম</th><th class="p-3 text-right text-emerald-600">লাভ</th><th class="p-3 text-right font-bold">মোট লাভ</th></tr>
+            </thead>
+            <tbody id="profit-ledger-body" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- VIEW: BANK INFO -->
+      <div id="view-bank-info" class="hidden space-y-4">
+        <div class="bg-gradient-to-r from-blue-900 to-indigo-900 text-white p-5 rounded-2xl shadow-sm flex items-center justify-between">
+          <div>
+            <p class="text-xs font-bold text-blue-200 uppercase">সমিতির ব্যাংক হিসাব তথ্য</p>
+            <h3 class="text-2xl font-extrabold text-amber-300 mt-1">UCB Bank PLC</h3>
+          </div>
+          <div class="w-12 h-12 rounded-xl bg-white/10 flex items-center justify-center text-xl text-emerald-400"><i class="fa-solid fa-building-columns"></i></div>
+        </div>
+        <div class="bg-white p-6 rounded-2xl border shadow-sm space-y-3 text-sm">
+          <div class="flex justify-between border-b pb-2"><span class="text-slate-500 font-bold">ব্যাংক</span><b class="text-slate-800">UCB Bank PLC</b></div>
+          <div class="flex justify-between border-b pb-2"><span class="text-slate-500 font-bold">শাখা</span><b class="text-slate-800">Hathazari Branch, হাটহাজারী</b></div>
+          <div class="flex justify-between border-b pb-2 gap-3"><span class="text-slate-500 font-bold shrink-0">হিসাবের নাম</span><b class="text-slate-800 text-right">Md Rashedul Islam, Md Jesmul Hasan and Mir Sarwarul Alam</b></div>
+          <div class="flex justify-between items-center border-b pb-2 gap-3"><span class="text-slate-500 font-bold shrink-0">হিসাব নম্বর</span><b class="text-indigo-800 font-mono text-base">0883201000063726</b></div>
+          <div class="flex justify-between items-center"><span class="text-slate-500 font-bold">বর্তমান স্থিতি</span><b id="bank-info-ucb-balance" class="text-emerald-700 font-mono text-base">৳ ০</b></div>
+          <button type="button" onclick="copyBankAccountNo()" class="w-full py-2.5 bg-blue-700 hover:bg-blue-800 text-white rounded-xl text-xs font-bold shadow cursor-pointer"><i class="fa-regular fa-copy mr-1"></i> হিসাব নম্বর কপি করুন</button>
+        </div>
+        <div class="bg-white rounded-2xl border overflow-x-auto shadow-sm">
+          <table class="w-full text-xs text-left">
+            <thead class="bg-slate-100 border-b text-slate-600 font-bold">
+              <tr><th class="p-3">ব্যাংক</th><th class="p-3">হিসাব নম্বর</th><th class="p-3">শাখা</th><th class="p-3 text-right">স্থিতি</th></tr>
+            </thead>
+            <tbody id="bank-info-body" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- VIEW: FEEDBACK -->
+      <div id="view-feedback" class="hidden space-y-4">
+        <div class="bg-white p-5 rounded-2xl border shadow-sm">
+          <h3 class="font-bold text-base text-slate-800 flex items-center gap-2"><i class="fa-solid fa-comments text-amber-600"></i>মতামত ও পরামর্শ</h3>
+          <p class="text-xs text-slate-500 mt-1">সমিতির সেবা নিয়ে আপনার মতামত বা পরামর্শ লিখুন — অ্যাডমিন তা দেখতে পাবেন।</p>
+          <form onsubmit="submitFeedback(event)" class="mt-4 space-y-3">
+            <div><label class="block font-bold text-slate-700 mb-1 text-xs">আপনার নাম</label><input id="fb-name" required placeholder="আপনার নাম লিখুন" class="w-full p-2.5 border rounded-xl text-sm outline-none" /></div>
+            <div><label class="block font-bold text-slate-700 mb-1 text-xs">মতামত / পরামর্শ *</label><textarea id="fb-message" required rows="4" placeholder="আপনার মতামত লিখুন..." class="w-full p-2.5 border rounded-xl text-sm outline-none"></textarea></div>
+            <button type="submit" class="w-full py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold shadow cursor-pointer">মতামত পাঠান</button>
+          </form>
+        </div>
+        <div class="bg-white p-5 rounded-2xl border shadow-sm">
+          <h4 class="font-bold text-sm text-slate-800 border-b pb-2">সাম্প্রতিক মতামতসমূহ</h4>
+          <div id="feedback-list" class="space-y-2 text-xs mt-3"></div>
         </div>
       </div>
 
@@ -586,6 +730,17 @@
     </footer>
   </div>
 
+  <!-- BOTTOM FOOTER NAV (স্ক্যানার মাঝখানে) -->
+  <nav class="fixed bottom-0 left-0 right-0 z-50 bg-white border-t border-slate-200 shadow-[0_-2px_12px_rgba(0,0,0,0.10)] no-print">
+    <div class="max-w-7xl mx-auto grid grid-cols-5 items-end text-center">
+      <button type="button" onclick="switchView('home')" class="flex flex-col items-center gap-0.5 py-2 text-indigo-700 cursor-pointer"><i class="fa-solid fa-house text-lg"></i><span class="text-[10px] font-bold">হোম</span></button>
+      <button type="button" onclick="openInvoiceModal()" class="flex flex-col items-center gap-0.5 py-2 text-slate-600 hover:text-indigo-700 cursor-pointer"><i class="fa-solid fa-file-invoice-dollar text-lg"></i><span class="text-[10px] font-bold">ভাউচার</span></button>
+      <button type="button" onclick="openScanner()" class="flex flex-col items-center cursor-pointer"><span class="w-14 h-14 -mt-6 rounded-full bg-indigo-600 text-white shadow-lg border-4 border-white flex flex-col items-center justify-center"><i class="fa-solid fa-qrcode text-xl"></i></span><span class="text-[10px] font-bold text-indigo-700 pb-1">স্ক্যানার</span></button>
+      <button type="button" onclick="switchView('financial-reports')" class="flex flex-col items-center gap-0.5 py-2 text-slate-600 hover:text-indigo-700 cursor-pointer"><i class="fa-solid fa-scale-balanced text-lg"></i><span class="text-[10px] font-bold">রিপোর্ট</span></button>
+      <button type="button" onclick="toggleSideMenu()" class="flex flex-col items-center gap-0.5 py-2 text-slate-600 hover:text-indigo-700 cursor-pointer"><i class="fa-solid fa-bars text-lg"></i><span class="text-[10px] font-bold">মেনু</span></button>
+    </div>
+  </nav>
+
   <!-- MODALS (Registration, Investment, Invoice, Receipt, Notice, Notice Pad) -->
   <!-- MODAL 1: Registration -->
   <div id="registration-modal" class="fixed inset-0 z-50 hidden bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
@@ -797,6 +952,52 @@
     </div>
   </div>
 
+  <!-- MODAL: QR Scanner -->
+  <div id="scanner-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 p-4 no-print">
+    <div class="bg-white rounded-2xl w-full max-w-md p-5 space-y-3">
+      <div class="flex justify-between items-center">
+        <h3 class="font-bold text-base text-slate-800"><i class="fa-solid fa-qrcode text-indigo-600 mr-2"></i>QR স্ক্যানার</h3>
+        <button type="button" onclick="closeScanner()" class="w-8 h-8 rounded-full bg-slate-100 font-bold cursor-pointer">&times;</button>
+      </div>
+      <video id="scanner-video" class="w-full rounded-xl bg-black aspect-video" playsinline muted></video>
+      <p id="scanner-status" class="text-xs text-slate-500">ক্যামেরা চালু হচ্ছে...</p>
+      <div id="scanner-result"></div>
+      <div class="flex gap-2">
+        <input id="scanner-manual" placeholder="কোড / সদস্য আইডি লিখুন" class="flex-1 p-2.5 border rounded-xl text-sm outline-none" />
+        <button type="button" onclick="manualScanLookup()" class="px-4 py-2.5 bg-indigo-600 text-white rounded-xl text-xs font-bold cursor-pointer">খুঁজুন</button>
+      </div>
+      <button type="button" onclick="startScanner()" class="w-full py-2.5 bg-slate-100 rounded-xl text-xs font-bold cursor-pointer">আবার স্ক্যান করুন</button>
+    </div>
+  </div>
+
+  <!-- MODAL: Smart ID Card -->
+  <div id="idcard-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 p-4 no-print">
+    <div class="bg-white rounded-2xl w-full max-w-md p-4 space-y-3 max-h-[92vh] overflow-y-auto">
+      <div id="idcard-print" style="background:#ffffff;border:2px solid #4338ca;border-radius:16px;overflow:hidden;font-family:inherit;">
+        <div style="background:#1e1b4b;color:#ffffff;text-align:center;padding:14px 10px;">
+          <p style="font-weight:700;font-size:15px;margin:0;">আশার আলো সমবায় সমিতি লিঃ</p>
+          <p style="font-size:11px;color:#c7d2fe;margin:2px 0 0;">পূর্ব গুমানমর্দ্দন, হাটহাজারী, চট্টগ্রাম</p>
+          <span style="display:inline-block;margin-top:8px;background:#f59e0b;color:#1e1b4b;font-size:10px;font-weight:700;padding:2px 10px;border-radius:999px;">স্মার্ট আইডি কার্ড</span>
+        </div>
+        <div style="padding:16px 14px 12px;text-align:center;">
+          <img id="idcard-photo" src="" alt="" style="width:84px;height:84px;border-radius:999px;object-fit:cover;border:3px solid #4338ca;margin:0 auto;display:block;" />
+          <p id="idcard-name" style="font-weight:700;font-size:17px;color:#1e293b;margin:8px 0 0;"></p>
+          <p id="idcard-role" style="font-size:12px;color:#4338ca;font-weight:700;margin:2px 0 0;"></p>
+        </div>
+        <div id="idcard-details" style="padding:0 16px 12px;font-size:13px;color:#334155;"></div>
+        <div style="text-align:center;padding:0 0 12px;">
+          <div id="idcard-qr" style="width:96px;height:96px;margin:0 auto;"></div>
+          <p style="font-size:10px;color:#64748b;margin:6px 0 0;">QR স্ক্যান করে কার্ডটি যাচাই করুন</p>
+        </div>
+        <div style="background:#f1f5f9;text-align:center;font-size:10px;color:#64748b;padding:8px;">এই কার্ডটি আশার আলো সমবায় সমিতি লিমিটেডের সম্পত্তি</div>
+      </div>
+      <div class="flex gap-2">
+        <button type="button" onclick="downloadIdCard()" class="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow cursor-pointer"><i class="fa-solid fa-download mr-1"></i> কার্ড ডাউনলোড করুন</button>
+        <button type="button" onclick="closeModal('idcard-modal')" class="px-4 py-2.5 bg-slate-100 rounded-xl text-xs font-bold cursor-pointer">বন্ধ করুন</button>
+      </div>
+    </div>
+  </div>
+
   <!-- JAVASCRIPT APPLICATION LOGIC -->
   <script>
     // -----------------------------------------------------
@@ -804,12 +1005,14 @@
     // -----------------------------------------------------
     const API_URL = "https://script.google.com/macros/s/AKfycbxxTpdE5YcoOYSy4wDFbMCLI-wUFkcroyBimrXJLcnm-Ky07tLX6_yg9nDuQ7aK-NhiOQ/exec";
     const ADMIN_EMAIL = "jesmulhasan69@gmail.com"; // অ্যাডমিন প্যানেল কন্ট্রোল করার জন্য আপনার জিমেইল
+    const OFFICIAL_EMAIL = "asharaloco2010@gmail.com"; // সমিতির অফিসিয়াল মেইল - এটাও অ্যাডমিন
+    const ADMIN_EMAILS = [ADMIN_EMAIL, OFFICIAL_EMAIL];
     const DB_KEY = "ashar_alo_perfect_v99";
 
     let state = {
       config: { orgName: "আশার আলো সমবায় সমিতি লিমিটেড", currency: "৳" },
       cashBalance: 0, bankBalance: 0,
-      bankAccounts: [{ id: "union", name: "Union Bank Ltd", accNo: "0981234567" }, { id: "ucb", name: "UCB Bank PLC", accNo: "1122334455" }, { id: "mtb", name: "MTB (Mutual Trust)", accNo: "5544332211" }],
+      bankAccounts: [{ id: "union", name: "Union Bank Ltd", accNo: "0981234567" }, { id: "ucb", name: "UCB Bank PLC", accNo: "0883201000063726", branch: "Hathazari Branch", holders: "Md Rashedul Islam, Md Jesmul Hasan and Mir Sarwarul Alam" }, { id: "mtb", name: "MTB (Mutual Trust)", accNo: "5544332211" }],
       bankBalances: {},
       customDropdownCategories: {
         expense: ["অফিস ভাড়া", "কর্মকর্তা বেতন", "বিদ্যুৎ ও ইউটিলিটি", "আপ্যায়ন ও বিবিধ", "স্টেশনারি ও প্রিন্টিং"],
@@ -819,7 +1022,8 @@
       },
       members: [], directors: [], investments: [], cashbook: [],
       notices: [{ id: "NOT-01", title: "নিয়মিত মাসিক সঞ্চয় কিস্তি জমা প্রদান", date: "2026-10-01", ref: "আআসম/২০২৬/০১", content: "সকল সদস্য ও পরিচালক মহোদয়গণকে নির্ধারিত সময়ের মধ্যে মাসিক সঞ্চয় ও শেয়ার মূলধনের টাকা জমা দেওয়ার অনুরোধ করা হলো।", signatory: "মোহাম্মদ জিসমুল হাসান, সভাপতি" }],
-      visitorLog: []
+      visitorLog: [],
+      feedbacks: []
     };
 
     let currentUser = null;
@@ -844,35 +1048,81 @@
       return JSON.parse(jsonPayload);
     }
 
+    // Gmail diye login - ek jayga theke email check (GSI popup + redirect - 2 tar jonnoi)
+    function loginWithEmail(email) {
+      email = (email || "").toLowerCase();
+      if (!email) return false;
+      if (ADMIN_EMAILS.map(e => e.toLowerCase()).includes(email)) {
+         currentUser = { id: "ADMIN", name: "সুপার অ্যাডমিন", role: "ADMIN", email: email };
+         loginSuccess(); return true;
+      }
+      const dir = (state.directors || []).find(d => d.email && d.email.toLowerCase() === email);
+      if (dir) {
+         currentUser = { id: dir.id, name: dir.name, role: "DIRECTOR", email: email };
+         loginSuccess(); return true;
+      }
+      const mem = (state.members || []).find(m => m.email && m.email.toLowerCase() === email);
+      if (mem) {
+         currentUser = { id: mem.id, name: mem.name, role: "MEMBER", email: email };
+         loginSuccess(); return true;
+      }
+      return false;
+    }
+    function showLoginError(msg) {
+      const err = document.getElementById("login-error");
+      if (err) { err.innerText = msg; err.classList.remove("hidden"); }
+    }
     function handleCredentialResponse(response) {
       try {
         const payload = decodeJwtResponse(response.credential);
         const email = (payload.email || "").toLowerCase();
-        
-        if (email === ADMIN_EMAIL.toLowerCase()) {
-           currentUser = { id: "ADMIN", name: "সুপার অ্যাডমিন", role: "ADMIN", email: email };
-           loginSuccess(); return;
-        }
-
-        const dir = (state.directors || []).find(d => d.email && d.email.toLowerCase() === email);
-        if (dir) {
-           currentUser = { id: dir.id, name: dir.name, role: "DIRECTOR", email: email };
-           loginSuccess(); return;
-        }
-
-        const mem = (state.members || []).find(m => m.email && m.email.toLowerCase() === email);
-        if (mem) {
-           currentUser = { id: mem.id, name: mem.name, role: "MEMBER", email: email };
-           loginSuccess(); return;
-        }
-
-        const err = document.getElementById("login-error");
-        if (err) {
-          err.innerText = "এই জিমেইলটি সিস্টেমে নিবন্ধিত নেই! (" + email + ")";
-          err.classList.remove("hidden");
+        if (!loginWithEmail(email)) {
+          showLoginError("এই জিমেইলটি সিস্টেমে নিবন্ধিত নেই! (" + email + ")");
         }
       } catch (error) {
         alert("লগইন করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।");
+      }
+    }
+    // --- Gmail Redirect Login (AppCreator24 WebView er jonno) ---
+    // Google popup app er vitore khole na, tai full-page redirect use kora hoyeche.
+    // Google Cloud Console e ei redirect URI ta add korte hobe:
+    // https://ashar-alo-2010.vercel.app/
+    var GOOGLE_CLIENT_ID = "1079786436640-qbcu3bb8qp5s02354991m60iqpmi7sso.apps.googleusercontent.com";
+    function startGmailRedirectLogin() {
+      var nonce = Math.random().toString(36).slice(2) + Date.now().toString(36);
+      try { sessionStorage.setItem("somiti_login_nonce", nonce); } catch(e){}
+      var redirectUri = location.origin + "/";
+      var url = "https://accounts.google.com/o/oauth2/v2/auth"
+        + "?client_id=" + encodeURIComponent(GOOGLE_CLIENT_ID)
+        + "&redirect_uri=" + encodeURIComponent(redirectUri)
+        + "&response_type=id_token"
+        + "&scope=" + encodeURIComponent("openid email profile")
+        + "&nonce=" + encodeURIComponent(nonce)
+        + "&prompt=select_account";
+      location.href = url;
+    }
+    function handleRedirectLoginReturn() {
+      try {
+        var hash = location.hash || "";
+        var search = location.search || "";
+        if (hash.indexOf("id_token=") === -1 && search.indexOf("error=") === -1) return;
+        // URL theke token soriye fela, jate refresh e abar login na hoy
+        if (history.replaceState) history.replaceState(null, "", location.pathname + location.search.replace(/([?&])error=[^&]*/g, "$1").replace(/[?&]$/, ""));
+        if (search.indexOf("error=redirect_uri_mismatch") !== -1 || hash.indexOf("error=redirect_uri_mismatch") !== -1) {
+          showLoginError("Google Cloud Console e redirect URI add kora hoy ni. Ei ta add korun: https://ashar-alo-2010.vercel.app/");
+          return;
+        }
+        var m = hash.match(/id_token=([^&]+)/);
+        if (!m) { showLoginError("Gmail লগইন সম্পন্ন হয়নি। আবার চেষ্টা করুন।"); return; }
+        var payload = decodeJwtResponse(decodeURIComponent(m[1]));
+        var email = (payload.email || "").toLowerCase();
+        if (loginWithEmail(email)) return;
+        // Member list Google Sheet theke aste deri hote pare, tai 2.5 sec pore abar ekbar check
+        setTimeout(function() {
+          if (!loginWithEmail(email)) showLoginError("এই জিমেইলটি সিস্টেমে নিবন্ধিত নেই! (" + email + ")");
+        }, 2500);
+      } catch (error) {
+        showLoginError("লগইন করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।");
       }
     }
     // -----------------------------
@@ -884,7 +1134,9 @@
         try {
           const parsed = JSON.parse(data);
           state = Object.assign(state, parsed);
+          if (state.bankAccounts) { const _ucb = state.bankAccounts.find(b => b.id === "ucb" || (b.name || "").includes("UCB")); if (_ucb) { _ucb.accNo = "0883201000063726"; _ucb.branch = "Hathazari Branch"; _ucb.holders = "Md Rashedul Islam, Md Jesmul Hasan and Mir Sarwarul Alam"; } }
           if (!state.visitorLog) state.visitorLog = [];
+          if (!state.feedbacks) state.feedbacks = [];
           if (!state.customDropdownCategories) state.customDropdownCategories = { expense: [], income: [], member: [], director: [] };
         } catch(e){}
       }
@@ -966,22 +1218,23 @@
       if (data.investments && data.investments.length > 0) {
         state.investments = data.investments.map(inv => {
           const invId = (inv.id || inv["InvId "] || "").trim();
-          let cbAllocated = 0; let cbProfit = 0;
+          let cbAllocated = 0; let cbProfit = 0; let cbReturned = 0;
           (state.cashbook || []).forEach(c => {
             if (c.personId && c.personId.trim() === invId) {
               if (c.transType === "Cash Out") cbAllocated += (c.cashOut || 0);
-              if (c.transType === "Cash In" && c.category.includes("মুনাফা")) cbProfit += (c.cashIn || 0);
+              else if (c.transType === "Cash In" && (c.category || "").includes("মুনাফা")) cbProfit += (c.cashIn || 0);
+              else if (c.transType === "Cash In" && ((c.category || "").includes("মূলধন ফেরত") || (c.category || "").includes("ফেরত"))) cbReturned += (c.cashIn || 0);
             }
           });
           return {
             id: invId, date: inv.date || inv["Date "] || "", sector: inv.sector || inv["Sector"] || "", org: inv.org || inv["Organization"] || "",
-            amount: cbAllocated > 0 ? cbAllocated : (Number(inv.amount || inv[" Amount "]) || 0), source: inv.source || inv["AccountType"] || "নগদ (Cash)",
+            amount: (cbAllocated > 0 || cbReturned > 0) ? Math.max(0, cbAllocated - cbReturned) : (Number(inv.amount || inv[" Amount "]) || 0), source: inv.source || inv["AccountType"] || "নগদ (Cash)",
             rate: Number(inv.rate || inv["ReturnRate"]) || 12, profitReceived: cbProfit > 0 ? cbProfit : (Number(inv.profitReceived || inv["TotalProfitReceived"]) || 0)
           };
         });
       }
 
-      recalculateBalances(); saveStateToStorage(); renderAll();
+      recalculateBalances(); saveStateToStorage(); renderAll(); openPendingIdCard();
     }
 
     function recalculateBalances() {
@@ -1003,14 +1256,18 @@
     }
 
     function setupAuth() {
-      const auth = sessionStorage.getItem("somiti_active_session");
+      handleRedirectLoginReturn();
+      if (currentUser) return;
+      var auth = null;
+      try { auth = localStorage.getItem("somiti_active_session"); } catch(e){}
+      if (!auth) { try { auth = sessionStorage.getItem("somiti_active_session"); } catch(e){} }
       if (auth) {
         try { currentUser = JSON.parse(auth); loginSuccess(); } catch(e) { document.getElementById("full-login-screen").classList.remove("hidden"); }
       } else { document.getElementById("full-login-screen").classList.remove("hidden"); }
     }
 
     function loginSuccess() {
-      sessionStorage.setItem("somiti_active_session", JSON.stringify(currentUser));
+      try { localStorage.setItem("somiti_active_session", JSON.stringify(currentUser)); } catch(e){} try { sessionStorage.setItem("somiti_active_session", JSON.stringify(currentUser)); } catch(e){}
       document.getElementById("full-login-screen").classList.add("hidden");
       document.getElementById("full-login-screen").style.display = "none";
       document.getElementById("main-dashboard-app").classList.remove("hidden");
@@ -1031,10 +1288,10 @@
         const el = document.getElementById(id); if (el) el.classList.toggle("hidden", !isAdmin);
       });
 
-      switchView('home'); renderAll();
+      switchView('home'); renderAll(); openPendingIdCard();
     }
 
-    function handleLogout() { sessionStorage.removeItem("somiti_active_session"); location.reload(); }
+    function handleLogout() { try { localStorage.removeItem("somiti_active_session"); } catch(e){} try { sessionStorage.removeItem("somiti_active_session"); } catch(e){} location.reload(); }
     function toggleSideMenu() { document.getElementById("side-menu-drawer").classList.toggle("hidden"); }
     function menuNavigate(view) { toggleSideMenu(); switchView(view); }
 
@@ -1045,6 +1302,8 @@
       if (viewName === "financial-reports") renderMonthlyReports();
       if (viewName === "settings") { populateTransferDropdowns(); renderSettingsDynamicCategories(); renderVisitorLog(); }
       if (viewName === "notices") renderNotices();
+      if (viewName === "bank-info") renderBankInfo();
+      if (viewName === "feedback") renderFeedbacks();
     }
 
     function renderVisitorLog() {
@@ -1110,7 +1369,7 @@
       const dcCard = document.getElementById("stat-dir-total-card"); if (dcCard) dcCard.innerText = formatBDT(totalDirectorCap);
       const mcCard = document.getElementById("stat-mem-total-card"); if (mcCard) mcCard.innerText = formatBDT(totalSavings);
 
-      renderDirectors(totalDirectorCap); renderMembers(state.members); renderCashbook(); renderInvestments(); renderCharts(totalDirectorCap, totalSavings); renderMonthlyReports(); renderNotices();
+      renderDirectors(totalDirectorCap); renderMembers(state.members); renderCashbook(); renderExpenseLedger(); renderProfitLedger(); renderBankInfo(); renderFeedbacks(); renderInvestments(); renderCharts(totalDirectorCap, totalSavings); renderMonthlyReports(); renderNotices();
     }
 
     function renderDirectors(totalCap) {
@@ -1138,16 +1397,21 @@
               <div class="flex justify-between items-center pt-1 border-t border-dashed"><span>শেয়ার মূলধন:</span><b class="text-emerald-700 font-mono">${formatBDT(d.shareCapital)}</b></div>
               <div class="flex justify-between items-center text-[10px] text-purple-700 font-bold bg-purple-50 px-2 py-0.5 rounded"><span>মূলধনের অনুপাত:</span><span>${sharePct}%</span></div>
               <div class="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden"><div class="bg-indigo-600 h-full" style="width: ${sharePct}%"></div></div>
+              <div class="flex items-center justify-between pt-2 border-t border-dashed">
+                <div class="person-qr w-16 h-16 shrink-0 cursor-pointer" data-id="${d.id}" onclick="openIdCard('${d.id}', true)" title="QR স্ক্যান করুন"></div>
+                <button type="button" onclick="openIdCard('${d.id}', true)" class="px-2.5 py-1.5 bg-indigo-600 text-white font-bold rounded-lg text-[10px] cursor-pointer"><i class="fa-solid fa-id-card mr-1"></i>স্মার্ট কার্ড</button>
+              </div>
             </div>
           </div>
         `;
       });
+      generatePersonQRCodes();
     }
 
     function renderMembers(list) {
       const tbody = document.getElementById("members-body");
       if (!tbody) return; tbody.innerHTML = '';
-      if (!list || list.length === 0) { tbody.innerHTML = '<tr><td colspan="5" class="p-4 text-center text-slate-400">কোনো সদস্য পাওয়া যায়নি</td></tr>'; return; }
+      if (!list || list.length === 0) { tbody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-slate-400">কোনো সদস্য পাওয়া যায়নি</td></tr>'; return; }
       const isAdmin = currentUser && currentUser.role === "ADMIN";
 
       list.forEach(m => {
@@ -1161,6 +1425,7 @@
             <td class="p-3.5">${m.joiningDate || '-'}</td>
             <td class="p-3.5 font-mono text-[11px]">${m.mobile || '-'}<br><span class="text-slate-400 text-[10px]">${m.email || '-'}</span></td>
             <td class="p-3.5 text-right font-bold text-emerald-600 font-mono">${formatBDT(m.totalSavings)}</td>
+            <td class="p-3.5 text-center"><div class="person-qr w-16 h-16 shrink-0 inline-block cursor-pointer" data-id="${m.id}" onclick="openIdCard('${m.id}', false)" title="QR স্ক্যান করুন"></div><br><button onclick="openIdCard('${m.id}', false)" class="mt-1 px-2 py-0.5 bg-indigo-600 text-white font-bold rounded-lg text-[10px] cursor-pointer">স্মার্ট কার্ড</button></td>
             <td class="p-3.5 text-center">
               <div class="inline-flex items-center gap-1.5">
                 <button onclick="openLedger('${m.id}', '${m.name}', ${m.totalSavings}, '${m.joiningDate}')" class="px-2.5 py-1 bg-indigo-50 text-indigo-700 font-bold rounded-lg text-[10px] cursor-pointer">পাসবুক</button>
@@ -1173,6 +1438,7 @@
           </tr>
         `;
       });
+      generatePersonQRCodes();
     }
 
     function openEditModal(personId, isDirector) {
@@ -1232,6 +1498,149 @@
       });
     }
 
+    function isExpenseEntry(c) { const outAmt = Number(c.cashOut) || 0; const cat = c.category || ""; return outAmt > 0 && !cat.includes("বিনিয়োগ") && !cat.includes("স্থানান্তর") && !cat.includes("ফেরত"); }
+    function isProfitEntry(c) { const inAmt = Number(c.cashIn) || 0; const cat = c.category || ""; return inAmt > 0 && (cat.includes("মুনাফা") || cat.includes("লাভ") || cat.includes("ফি") || cat.includes("বিক্রি")); }
+    function renderExpenseLedger() {
+      const tbody = document.getElementById("expense-ledger-body"); if (!tbody) return; tbody.innerHTML = '';
+      const rows = (state.cashbook || []).filter(isExpenseEntry).slice().sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+      let total = 0;
+      if (rows.length === 0) { tbody.innerHTML = '<tr><td colspan="7" class="p-4 text-center text-slate-400">কোনো খরচের রেকর্ড নেই</td></tr>'; }
+      rows.forEach(c => { total += Number(c.cashOut) || 0; tbody.innerHTML += `<tr class="hover:bg-slate-50 transition"><td class="p-3 font-semibold">${c.date}</td><td class="p-3 font-mono font-bold text-indigo-700">${c.voucherNo}</td><td class="p-3"><b>${c.personName || '-'}</b><br><span class="text-[10px] text-slate-400">${c.personId || ''}</span></td><td class="p-3 font-semibold">${c.category}</td><td class="p-3">${c.method || ''}</td><td class="p-3 text-right font-bold text-rose-600 font-mono">${formatBDT(c.cashOut)}</td><td class="p-3 text-right font-bold font-mono">${formatBDT(total)}</td></tr>`; });
+      const t = document.getElementById("stat-expense-total-card"); if (t) t.innerText = formatBDT(total);
+    }
+    function renderProfitLedger() {
+      const tbody = document.getElementById("profit-ledger-body"); if (!tbody) return; tbody.innerHTML = '';
+      const rows = (state.cashbook || []).filter(isProfitEntry).slice().sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+      let total = 0;
+      if (rows.length === 0) { tbody.innerHTML = '<tr><td colspan="7" class="p-4 text-center text-slate-400">কোনো লাভের রেকর্ড নেই</td></tr>'; }
+      rows.forEach(c => { total += Number(c.cashIn) || 0; tbody.innerHTML += `<tr class="hover:bg-slate-50 transition"><td class="p-3 font-semibold">${c.date}</td><td class="p-3 font-mono font-bold text-indigo-700">${c.voucherNo}</td><td class="p-3"><b>${c.personName || '-'}</b><br><span class="text-[10px] text-slate-400">${c.personId || ''}</span></td><td class="p-3 font-semibold">${c.category}</td><td class="p-3">${c.method || ''}</td><td class="p-3 text-right font-bold text-emerald-600 font-mono">${formatBDT(c.cashIn)}</td><td class="p-3 text-right font-bold font-mono">${formatBDT(total)}</td></tr>`; });
+      const t = document.getElementById("stat-profit-total-card"); if (t) t.innerText = formatBDT(total);
+    }
+    function renderBankInfo() {
+      const bal = (state.bankBalances && state.bankBalances["UCB Bank PLC"]) || 0;
+      const el = document.getElementById("bank-info-ucb-balance"); if (el) el.innerText = formatBDT(bal);
+      const tbody = document.getElementById("bank-info-body"); if (!tbody) return; tbody.innerHTML = '';
+      (state.bankAccounts || []).forEach(b => { const bb = (state.bankBalances || {})[b.name] || 0; tbody.innerHTML += `<tr class="hover:bg-slate-50 transition"><td class="p-3 font-bold">${b.name}</td><td class="p-3 font-mono font-bold text-indigo-700">${b.accNo || '-'}</td><td class="p-3">${b.branch || '-'}</td><td class="p-3 text-right font-bold font-mono">${formatBDT(bb)}</td></tr>`; });
+    }
+    function copyBankAccountNo() {
+      const no = "0883201000063726";
+      if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(no).then(() => alert("হিসাব নম্বর কপি হয়েছে: " + no)); }
+      else { const t = document.createElement("textarea"); t.value = no; document.body.appendChild(t); t.select(); try { document.execCommand("copy"); alert("হিসাব নম্বর কপি হয়েছে: " + no); } catch(e) { alert("হিসাব নম্বর: " + no); } document.body.removeChild(t); }
+    }
+    function escHtml(s) { return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+    function renderFeedbacks() {
+      const box = document.getElementById("feedback-list"); if (!box) return;
+      const nameInput = document.getElementById("fb-name");
+      if (nameInput && !nameInput.value && currentUser && currentUser.name) nameInput.value = currentUser.name;
+      const list = (state.feedbacks || []).slice().reverse();
+      if (list.length === 0) { box.innerHTML = '<p class="text-slate-400">এখনো কোনো মতামত আসেনি।</p>'; return; }
+      box.innerHTML = '';
+      list.forEach(f => { box.innerHTML += `<div class="bg-slate-50 p-3 border rounded-xl"><div class="flex justify-between text-slate-500"><b class="text-indigo-700">${escHtml(f.name)}</b><span>${escHtml(f.date)}</span></div><p class="text-slate-700 mt-1 whitespace-pre-line">${escHtml(f.message)}</p></div>`; });
+    }
+    function submitFeedback(e) {
+      e.preventDefault();
+      const name = document.getElementById("fb-name").value.trim(); const msg = document.getElementById("fb-message").value.trim();
+      if (!name || !msg) return;
+      const date = new Date().toISOString().split('T')[0];
+      if (!state.feedbacks) state.feedbacks = [];
+      state.feedbacks.push({ name: name, message: msg, date: date });
+      saveStateToStorage(); renderFeedbacks();
+      document.getElementById("fb-message").value = "";
+      if (API_URL && !API_URL.includes("your-script-id")) {
+        const qp = new URLSearchParams({ action: "save_feedback", name: name, message: msg, date: date, _t: Date.now() });
+        const s = document.createElement('script'); s.src = `${API_URL}?${qp.toString()}`; document.body.appendChild(s);
+      }
+      alert("ধন্যবাদ! আপনার মতামত জমা হয়েছে।");
+    }
+    let scannerStream = null, scannerDetector = null, scannerRunning = false;
+    function openScanner() { document.getElementById("scanner-result").innerHTML = ''; document.getElementById("scanner-manual").value = ''; openModal("scanner-modal"); startScanner(); }
+    function closeScanner() { stopScanner(); closeModal("scanner-modal"); }
+    async function startScanner() {
+      const video = document.getElementById("scanner-video"); const status = document.getElementById("scanner-status");
+      document.getElementById("scanner-result").innerHTML = '';
+      try {
+        scannerStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+        video.srcObject = scannerStream; await video.play();
+        if ("BarcodeDetector" in window) {
+          scannerDetector = new BarcodeDetector();
+          scannerRunning = true; status.innerText = "ক্যামেরা চালু আছে — QR কোড ক্যামেরার সামনে ধরুন";
+          scanFrame();
+        } else { status.innerText = "এই ব্রাউজারে QR স্ক্যান সাপোর্ট করে না — নিচে কোড লিখে খুঁজুন"; }
+      } catch(err) { status.innerText = "ক্যামেরা চালু করা যায়নি — ক্যামেরার অনুমতি দিন, অথবা নিচে কোড লিখে খুঁজুন"; }
+    }
+    async function scanFrame() {
+      if (!scannerRunning) return;
+      const video = document.getElementById("scanner-video");
+      try { const codes = await scannerDetector.detect(video); if (codes && codes.length > 0) { showScanResult(codes[0].rawValue); return; } } catch(e) {}
+      setTimeout(scanFrame, 300);
+    }
+    function stopScanner() { scannerRunning = false; if (scannerStream) { scannerStream.getTracks().forEach(t => t.stop()); scannerStream = null; } const v = document.getElementById("scanner-video"); if (v) v.srcObject = null; }
+    function showScanResult(text) {
+      stopScanner();
+      let pid = text;
+      try { const u = new URL(text); pid = u.searchParams.get("id") || text; } catch(e) {}
+      const found = findPersonById(pid);
+      if (found) { closeScanner(); openIdCard(pid); return; }
+      const m = (state.members || []).find(x => x.id === text); const d = (state.directors || []).find(x => x.id === text); const inv = (state.investments || []).find(x => x.id === text);
+      const who = m ? ("সদস্য: " + m.name) : (d ? ("পরিচালক: " + d.name) : (inv ? ("বিনিয়োগ: " + inv.org) : ""));
+      document.getElementById("scanner-result").innerHTML = `<div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-sm"><b>স্ক্যান হয়েছে:</b> <span class="font-mono font-bold">${escHtml(text)}</span>${who ? ("<br>" + escHtml(who)) : ""}</div>`;
+    }
+    function manualScanLookup() { const v = document.getElementById("scanner-manual").value.trim(); if (v) showScanResult(v); }
+    function personCardUrl(id) { return location.origin + location.pathname + "?id=" + encodeURIComponent(id); }
+    function generatePersonQRCodes() {
+      if (typeof QRCode === "undefined") return;
+      document.querySelectorAll(".person-qr").forEach(el => {
+        if (el.dataset.done) return;
+        el.dataset.done = "1";
+        new QRCode(el, { text: personCardUrl(el.dataset.id), width: 64, height: 64, colorDark: "#1e1b4b", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.M });
+      });
+    }
+    function findPersonById(id) {
+      const d = (state.directors || []).find(x => x.id === id); if (d) return { p: d, isDirector: true };
+      const m = (state.members || []).find(x => x.id === id); if (m) return { p: m, isDirector: false };
+      return null;
+    }
+    function openIdCard(id, isDirector) {
+      const found = findPersonById(id);
+      if (!found) { alert("এই আইডির সদস্য/পরিচালক পাওয়া যায়নি।"); return; }
+      const p = found.p; isDirector = found.isDirector;
+      document.getElementById("idcard-photo").src = p.photoUrl || ("https://ui-avatars.com/api/?name=" + encodeURIComponent(p.name) + "&background=4338ca&color=fff");
+      document.getElementById("idcard-name").innerText = p.name;
+      document.getElementById("idcard-role").innerText = isDirector ? ("পরিচালক — " + (p.designation || "পরিচালক")) : "সাধারণ সদস্য";
+      const rows = [
+        ["আইডি", p.id],
+        ["মোবাইল", p.mobile || "-"],
+        ["ইমেইল", p.email || "-"],
+        ["NID", p.nid || "-"],
+        ["যোগদানের তারিখ", p.joiningDate || "-"],
+        [isDirector ? "শেয়ার মূলধন" : "মোট সঞ্চয়", formatBDT(isDirector ? p.shareCapital : p.totalSavings)]
+      ];
+      document.getElementById("idcard-details").innerHTML = rows.map(r => `<div style="display:flex;justify-content:space-between;gap:12px;border-bottom:1px dashed #e2e8f0;padding:6px 0;"><span style="color:#64748b;font-weight:700;">${r[0]}</span><b style="color:#1e293b;text-align:right;">${r[1]}</b></div>`).join("");
+      openModal("idcard-modal");
+      const qrBox = document.getElementById("idcard-qr"); qrBox.innerHTML = "";
+      if (typeof QRCode !== "undefined") new QRCode(qrBox, { text: personCardUrl(id), width: 96, height: 96, colorDark: "#1e1b4b", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.M });
+      window._currentIdCard = { id: id, name: p.name };
+    }
+    function downloadIdCard() {
+      const card = document.getElementById("idcard-print");
+      if (typeof html2canvas === "undefined") { window.print(); return; }
+      html2canvas(card, { backgroundColor: "#ffffff", scale: 2, useCORS: true }).then(canvas => {
+        const a = document.createElement("a");
+        a.download = "Smart-ID-" + (window._currentIdCard ? window._currentIdCard.id : "card") + ".png";
+        a.href = canvas.toDataURL("image/png"); a.click();
+      }).catch(() => { alert("ডাউনলোড করা যায়নি — প্রিন্ট করে PDF হিসেবে সংরক্ষণ করুন।"); window.print(); });
+    }
+    function openPendingIdCard() {
+      let pid = null;
+      try { const q = new URLSearchParams(location.search); pid = q.get("id"); if (!pid) pid = sessionStorage.getItem("pending_id_card"); } catch(e) {}
+      if (!pid) return;
+      try { sessionStorage.setItem("pending_id_card", pid); } catch(e) {}
+      if (findPersonById(pid)) {
+        try { sessionStorage.removeItem("pending_id_card"); } catch(e) {}
+        if (history.replaceState) { try { const u = new URL(location.href); u.searchParams.delete("id"); history.replaceState(null, "", u.pathname + u.search); } catch(e) {} }
+        openIdCard(pid);
+      }
+    }
     function renderInvestments() {
       const tbody = document.getElementById("investment-table-body");
       if (!tbody) return; tbody.innerHTML = '';
@@ -1243,11 +1652,11 @@
             <td class="p-3.5 font-bold">${inv.id}<br><span class="text-slate-400 text-[10px]">${inv.date}</span></td>
             <td class="p-3.5 font-semibold text-slate-700">${inv.sector}</td>
             <td class="p-3.5 font-bold text-indigo-900">${inv.org}</td>
-            <td class="p-3.5 text-right font-bold font-mono text-slate-800">${formatBDT(inv.amount)}</td>
+            <td class="p-3.5 text-right font-bold font-mono text-slate-800">${formatBDT(inv.amount)}<br><span class="text-[10px] font-bold ${Number(inv.amount) > 0 ? 'text-emerald-600' : 'text-slate-400'}">${Number(inv.amount) > 0 ? 'চলমান' : 'বন্ধ'}</span></td>
             <td class="p-3.5 text-center font-bold text-amber-600">${inv.rate}%</td>
             <td class="p-3.5 text-right font-bold text-emerald-600 font-mono">${formatBDT(inv.profitReceived)}</td>
             <td class="p-3.5 text-center">
-              ${isAdmin ? `<button onclick="deleteInvestmentProject('${inv.id}')" class="p-1 text-rose-500 hover:text-rose-700" title="প্রকল্প ডিলিট"><i class="fa-solid fa-trash-can"></i></button>` : '-'}
+              ${isAdmin ? `${Number(inv.amount) > 0 ? `<button onclick="closeInvestmentProject('${inv.id}')" class="p-1 text-emerald-600 hover:text-emerald-800" title="বিনিয়োগ বন্ধ - মূলধন ব্যাংকে ফেরত"><i class="fa-solid fa-circle-check"></i></button>` : ''}<button onclick="deleteInvestmentProject('${inv.id}')" class="p-1 text-rose-500 hover:text-rose-700" title="প্রকল্প ডিলিট"><i class="fa-solid fa-trash-can"></i></button>` : '-'}
             </td>
           </tr>
         `;
@@ -1445,6 +1854,17 @@
       else if (target === "member") { if (type === "Cash In") cat.innerHTML = `<option value="সদস্য মাসিক সঞ্চয়">সদস্য মাসিক সঞ্চয় (DPS)</option><option value="বিশেষ সঞ্চয় জমা">বিশেষ সঞ্চয় জমা</option>`; else cat.innerHTML = `<option value="সদস্য সঞ্চয় ফেরত">সদস্য সঞ্চয় ফেরত</option>`; }
     }
 
+    // Investment er purono voucher edit/delete hole tar effect ultano (jate amount double na hoy)
+    function reverseInvestmentEffect(v) {
+      if (!v || !v.personId) return;
+      const inv = (state.investments || []).find(x => x.id === v.personId); if (!inv) return;
+      const amt = Number(v.cashIn || v.cashOut) || 0; const cat = v.category || "";
+      if (v.transType === "Cash Out") inv.amount = Math.max(0, (Number(inv.amount) || 0) - amt);
+      else if (v.transType === "Cash In") {
+        if (cat.includes("মুনাফা")) inv.profitReceived = Math.max(0, (Number(inv.profitReceived) || 0) - amt);
+        else if (cat.includes("মূলধন ফেরত") || cat.includes("ফেরত")) inv.amount = (Number(inv.amount) || 0) + amt;
+      }
+    }
     function submitInvoice(e) {
       e.preventDefault();
       const isEdit = document.getElementById("invoiceIsEdit").value === "true"; const oldVoucherId = document.getElementById("invoiceOldVoucherId").value;
@@ -1452,9 +1872,10 @@
       const pId = document.getElementById("inputPersonId").value.trim(); const pName = document.getElementById("inputPersonName").value.trim();
       const tType = document.getElementById("invoiceTransType").value; const cat = document.getElementById("invoiceCategory").value;
       const amt = parseFloat(document.getElementById("invoiceAmount").value) || 0; const method = document.getElementById("invoiceMethod").value;
-      const note = document.getElementById("invoiceParticulars").value; const email = document.getElementById("invoiceRecipientEmail").value;
+      const note = document.getElementById("invoiceParticulars").value; let email = document.getElementById("invoiceRecipientEmail").value;
+      if (!email && pId) { const _m = (state.members || []).find(x => x.id === pId); const _d = (state.directors || []).find(x => x.id === pId); email = (_m && _m.email) || (_d && _d.email) || ""; }
 
-      if (isEdit && oldVoucherId) state.cashbook = state.cashbook.filter(x => x.voucherNo !== oldVoucherId);
+      if (isEdit && oldVoucherId) { const oldV = (state.cashbook || []).find(x => x.voucherNo === oldVoucherId); if (oldV) reverseInvestmentEffect(oldV); state.cashbook = state.cashbook.filter(x => x.voucherNo !== oldVoucherId); }
 
       state.cashbook.push({ date: date, voucherNo: vNo, personId: pId, personName: pName, transType: tType, category: cat, particulars: note, cashIn: (tType === "Cash In" ? amt : 0), cashOut: (tType === "Cash Out" ? amt : 0), balance: 0, method: method });
 
@@ -1462,13 +1883,13 @@
         const m = (state.members || []).find(x => x.id === pId); const d = (state.directors || []).find(x => x.id === pId); const inv = (state.investments || []).find(x => x.id === pId);
         if (m && cat.includes("সঞ্চয়")) m.totalSavings += (tType === "Cash In" ? amt : -amt);
         if (d && cat.includes("শেয়ার")) d.shareCapital += (tType === "Cash In" ? amt : -amt);
-        if (inv) { if (tType === "Cash Out") inv.amount = (Number(inv.amount) || 0) + amt; if (tType === "Cash In" && cat.includes("মুনাফা")) inv.profitReceived = (Number(inv.profitReceived) || 0) + amt; }
+        if (inv) { if (tType === "Cash Out") inv.amount = (Number(inv.amount) || 0) + amt; else if (tType === "Cash In") { if (cat.includes("মুনাফা")) inv.profitReceived = (Number(inv.profitReceived) || 0) + amt; else if (cat.includes("মূলধন ফেরত") || cat.includes("ফেরত")) inv.amount = Math.max(0, (Number(inv.amount) || 0) - amt); } }
       }
 
       recalculateBalances(); saveStateToStorage(); closeModal("invoice-modal"); renderAll();
 
       if (API_URL && !API_URL.includes("your-script-id")) {
-        const qp = new URLSearchParams({ action: "save_invoice", isEdit: isEdit ? "true" : "false", date: date, voucherNo: vNo, personId: pId, personName: pName, transType: tType, category: cat, amount: amt, accountType: method, particulars: note, recipientEmail: email, _t: Date.now() });
+        const qp = new URLSearchParams({ action: "save_invoice", isEdit: isEdit ? "true" : "false", date: date, voucherNo: vNo, personId: pId, personName: pName, transType: tType, category: cat, amount: amt, accountType: method, particulars: note, recipientEmail: email, adminEmail: OFFICIAL_EMAIL, _t: Date.now() });
         const s = document.createElement('script'); s.src = `${API_URL}?${qp.toString()}`; document.body.appendChild(s);
       }
       showInvoiceReceipt(vNo);
@@ -1479,7 +1900,7 @@
       document.getElementById("invoiceIsEdit").value = "true"; document.getElementById("invoiceOldVoucherId").value = v.voucherNo;
       document.getElementById("invoice-modal-title").innerText = `ভাউচার সংশোধন (${v.voucherNo})`; document.getElementById("btn-save-inv").innerText = "ভাউচার আপডেট করুন";
       document.getElementById("autoInvoiceVoucherId").value = v.voucherNo; document.getElementById("invoiceDate").value = v.date;
-      document.getElementById("inputPersonId").value = v.personId; document.getElementById("inputPersonName").value = v.personName;
+      document.getElementById("inputPersonId").value = v.personId; document.getElementById("inputPersonName").value = v.personName; const _em = (state.members || []).find(x => x.id === v.personId); const _ed = (state.directors || []).find(x => x.id === v.personId); document.getElementById("invoiceRecipientEmail").value = (_em && _em.email) || (_ed && _ed.email) || "";
       document.getElementById("invoiceTransType").value = v.transType; document.getElementById("invoiceAmount").value = (v.cashIn > 0 ? v.cashIn : v.cashOut);
       document.getElementById("invoiceParticulars").value = v.particulars || "";
       populatePaymentMethodDropdowns(); updateCategoryOptions();
@@ -1489,6 +1910,7 @@
 
     function deleteInvoiceVoucher(vNo) {
       if (!confirm(`আপনি কি সত্যিই ভাউচার "${vNo}" মুছে ফেলতে চান?`)) return;
+      const delV = (state.cashbook || []).find(x => x.voucherNo === vNo); if (delV) reverseInvestmentEffect(delV);
       state.cashbook = state.cashbook.filter(x => x.voucherNo !== vNo);
       recalculateBalances(); saveStateToStorage(); renderAll();
       if (API_URL && !API_URL.includes("your-script-id")) { const s = document.createElement('script'); s.src = `${API_URL}?action=delete_invoice&voucherNo=${encodeURIComponent(vNo)}&_t=${Date.now()}`; document.body.appendChild(s); }
@@ -1570,6 +1992,23 @@
       alert("✓ নতুন প্রকল্প নিবন্ধিত হয়েছে!");
     }
 
+    // Investment বন্ধ করা: বাকি মূলধন ব্যাংকে ফেরতের ভাউচার আগে থেকে ভরে দেওয়া হয়
+    function closeInvestmentProject(invId) {
+      const inv = (state.investments || []).find(x => x.id === invId); if (!inv) return;
+      const remaining = Number(inv.amount) || 0;
+      if (remaining <= 0) return alert("এই প্রকল্পের বিনিয়োগ ইতিমধ্যে ০, বন্ধ আছে।");
+      if (!confirm(`প্রকল্প বন্ধ করে ${formatBDT(remaining)} মূলধন ব্যাংকে ফেরত পাঠাতে চান?\n${inv.org} (${inv.id})`)) return;
+      openInvoiceModal();
+      document.getElementById("invoice-modal-title").innerText = "বিনিয়োগ বন্ধ - মূলধন ফেরত";
+      document.getElementById("targetAccount").value = "investment"; populatePersonDropdown();
+      document.getElementById("personSelect").value = invId; onPersonSelected();
+      document.getElementById("invoiceTransType").value = "Cash In"; updateCategoryOptions();
+      document.getElementById("invoiceCategory").value = "বিনিয়োগ হতে মূলধন ফেরত";
+      document.getElementById("invoiceAmount").value = remaining;
+      const bankOpt = (state.bankAccounts && state.bankAccounts.length > 0) ? ("ব্যাংক: " + state.bankAccounts[0].name) : "নগদ (Cash)";
+      document.getElementById("invoiceMethod").value = bankOpt;
+      document.getElementById("invoiceParticulars").value = "বিনিয়োগ বন্ধ - মূলধন ফেরত: " + inv.org;
+    }
     function deleteInvestmentProject(invId) {
       if (!confirm(`আপনি কি সত্যিই ${invId} প্রকল্পটি ডিলিট করতে চান?`)) return;
       state.investments = state.investments.filter(x => x.id !== invId); saveStateToStorage(); renderAll();
