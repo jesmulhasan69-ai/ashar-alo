@@ -14,6 +14,10 @@
   <!-- QR Code generator + ID card download -->
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <!-- Firebase (notish, bank hisab, khaat - sob device-e sync er jonno) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
   
   <!-- Google Sign-In Library -->
   <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -27,10 +31,14 @@
       #printable-receipt, #printable-receipt *, 
       #printable-ledger, #printable-ledger *, 
       #printable-reports, #printable-reports *, 
-      #printable-notice, #printable-notice *, #idcard-print, #idcard-print * { 
+      #printable-notice, #printable-notice *, #idcard-print, #idcard-print *,
+      #view-cashbook, #view-cashbook *,
+      #view-expense-ledger, #view-expense-ledger *,
+      #view-profit-ledger, #view-profit-ledger * { 
         visibility: visible !important; 
       }
-      #printable-receipt, #printable-ledger, #printable-reports, #printable-notice, #idcard-print {
+      #printable-receipt, #printable-ledger, #printable-reports, #printable-notice, #idcard-print,
+      #view-cashbook, #view-expense-ledger, #view-profit-ledger {
         position: absolute !important; 
         left: 0 !important; 
         top: 0 !important; 
@@ -41,7 +49,16 @@
         border: none !important;
         background: white !important; 
         color: black !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
       }
+      #view-cashbook .overflow-x-auto, #view-expense-ledger .overflow-x-auto, #view-profit-ledger .overflow-x-auto { overflow: visible !important; }
+      /* Chaora cashbook table print-e dhorar jonno font choto */
+      #view-cashbook table, #view-expense-ledger table, #view-profit-ledger table { font-size: 10px !important; }
+      #view-cashbook th, #view-cashbook td, #view-expense-ledger th, #view-expense-ledger td, #view-profit-ledger th, #view-profit-ledger td { padding: 4px 6px !important; }
+      /* Gradient total card print-e sada background-e kalo lekha, jate sob browser-e pora jay */
+      #view-expense-ledger .bg-gradient-to-r, #view-profit-ledger .bg-gradient-to-r { background: #ffffff !important; color: #111827 !important; border: 1px solid #cbd5e1 !important; }
+      #view-expense-ledger .bg-gradient-to-r *, #view-profit-ledger .bg-gradient-to-r * { color: #111827 !important; }
       .no-print { display: none !important; }
     }
   </style>
@@ -105,9 +122,9 @@
     </header>
 
     <!-- ৩-ডট সাইড মেনু -->
-    <div id="side-menu-drawer" class="fixed inset-0 z-50 hidden no-print">
+    <div id="side-menu-drawer" class="fixed inset-0 z-[60] hidden no-print">
       <div onclick="toggleSideMenu()" class="absolute inset-0 bg-slate-950/50 backdrop-blur-sm cursor-pointer"></div>
-      <div class="relative w-72 sm:w-80 max-w-[85%] bg-white h-full shadow-2xl flex flex-col justify-between p-5 border-r border-slate-200 z-10 overflow-y-auto">
+      <div class="relative w-72 sm:w-80 max-w-[85%] bg-white h-full shadow-2xl flex flex-col justify-between p-5 pb-24 border-r border-slate-200 z-10 overflow-y-auto">
         <div>
           <div class="flex items-center justify-between pb-3.5 border-b mb-4">
             <div class="flex items-center gap-2">
@@ -199,7 +216,7 @@
     </div>
 
     <!-- MAIN BODY -->
-    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-28 w-full flex-1 no-print">
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-28 w-full flex-1">
 
       <!-- VIEW 0: HOME -->
       <div id="view-home" class="space-y-6">
@@ -297,6 +314,22 @@
             <i class="fa-solid fa-plus-circle"></i> নতুন প্রকল্প যোগ
           </button>
         </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div class="bg-gradient-to-r from-amber-700 to-orange-800 text-white p-5 rounded-2xl shadow-sm flex items-center justify-between">
+            <div>
+              <p class="text-xs font-bold text-amber-200 uppercase">মোট বিনিয়োগ</p>
+              <h3 id="stat-inv-total-card" class="text-2xl font-extrabold text-amber-300 mt-1">৳ ০</h3>
+            </div>
+            <div class="w-12 h-12 rounded-xl bg-white/10 flex items-center justify-center text-xl text-amber-300"><i class="fa-solid fa-hand-holding-dollar"></i></div>
+          </div>
+          <div class="bg-gradient-to-r from-emerald-800 to-teal-900 text-white p-5 rounded-2xl shadow-sm flex items-center justify-between">
+            <div>
+              <p class="text-xs font-bold text-emerald-200 uppercase">মোট মুনাফা</p>
+              <h3 id="stat-inv-profit-card" class="text-2xl font-extrabold text-amber-300 mt-1">৳ ০</h3>
+            </div>
+            <div class="w-12 h-12 rounded-xl bg-white/10 flex items-center justify-center text-xl text-emerald-300"><i class="fa-solid fa-sack-dollar"></i></div>
+          </div>
+        </div>
         <div class="bg-white rounded-2xl border overflow-x-auto shadow-sm">
           <table class="w-full text-xs text-left">
             <thead class="bg-slate-100 text-slate-600 font-bold border-b">
@@ -360,12 +393,12 @@
             <h3 class="font-bold text-base text-slate-800"><i class="fa-solid fa-book-bookmark text-blue-600 mr-2"></i>ক্যাশ ও ব্যাংক খতিয়ান (Double-Entry Cash Book)</h3>
             <p class="text-xs text-slate-500">ভাউচার সংশোধন বা মুছলে চলমান ব্যালেন্স ও সিরিয়াল স্বয়ংক্রিয়ভাবে পুনঃগণনা হয়</p>
           </div>
-          <button type="button" onclick="window.print()" class="px-3.5 py-1.5 bg-slate-100 rounded-xl text-xs font-bold text-slate-700 cursor-pointer"><i class="fa-solid fa-print"></i> প্রিন্ট</button>
+          <button type="button" onclick="window.print()" class="no-print px-3.5 py-1.5 bg-slate-100 rounded-xl text-xs font-bold text-slate-700 cursor-pointer"><i class="fa-solid fa-print"></i> প্রিন্ট</button>
         </div>
         <div class="bg-white rounded-2xl border overflow-x-auto shadow-sm">
           <table class="w-full text-xs text-left">
             <thead class="bg-slate-100 border-b text-slate-600 font-bold">
-              <tr><th class="p-3">তারিখ</th><th class="p-3">ভাউচার নং</th><th class="p-3">হিসাব মাধ্যম</th><th class="p-3">হিসাব ও ব্যক্তি</th><th class="p-3">হিসাব খাত</th><th class="p-3 text-right text-emerald-600">আদায় (Cash In)</th><th class="p-3 text-right text-rose-600">খরচ (Cash Out)</th><th class="p-3 text-right font-bold">ব্যালেন্স স্থিতি</th><th class="p-3 text-center">অ্যাকশন</th></tr>
+              <tr><th class="p-3">তারিখ</th><th class="p-3">ভাউচার নং</th><th class="p-3">হিসাব মাধ্যম</th><th class="p-3">হিসাব ও ব্যক্তি</th><th class="p-3">হিসাব খাত</th><th class="p-3 text-right text-emerald-600">আদায় (Cash In)</th><th class="p-3 text-right text-rose-600">খরচ (Cash Out)</th><th class="p-3 text-right font-bold">ব্যালেন্স স্থিতি</th><th class="p-3 text-center no-print">অ্যাকশন</th></tr>
             </thead>
             <tbody id="cashbook-body" class="divide-y divide-slate-100"></tbody>
           </table>
@@ -384,9 +417,9 @@
         <div class="bg-white p-5 rounded-2xl border flex justify-between items-center shadow-sm">
           <div>
             <h3 class="font-bold text-base text-slate-800"><i class="fa-solid fa-receipt text-rose-600 mr-2"></i>খরচ হিসাব (Expense Ledger)</h3>
-            <p class="text-xs text-slate-500">তারিখ অনুযায়ী সাজানো — পুরনো থেকে নতুন, নিচে সর্বশেষ</p>
+            <p class="text-xs text-slate-500">ভাউচার অনুযায়ী সাজানো — উপর থেকে নিচে, পাশে চলমান মোট স্বয়ংক্রিয়</p>
           </div>
-          <button type="button" onclick="window.print()" class="px-3.5 py-1.5 bg-slate-100 rounded-xl text-xs font-bold text-slate-700 cursor-pointer"><i class="fa-solid fa-print"></i> প্রিন্ট</button>
+          <button type="button" onclick="window.print()" class="no-print px-3.5 py-1.5 bg-slate-100 rounded-xl text-xs font-bold text-slate-700 cursor-pointer"><i class="fa-solid fa-print"></i> প্রিন্ট</button>
         </div>
         <div class="bg-white rounded-2xl border overflow-x-auto shadow-sm">
           <table class="w-full text-xs text-left">
@@ -410,9 +443,9 @@
         <div class="bg-white p-5 rounded-2xl border flex justify-between items-center shadow-sm">
           <div>
             <h3 class="font-bold text-base text-slate-800"><i class="fa-solid fa-sack-dollar text-emerald-600 mr-2"></i>লাভ হিসাব (Profit Ledger)</h3>
-            <p class="text-xs text-slate-500">তারিখ অনুযায়ী সাজানো — পুরনো থেকে নতুন, নিচে সর্বশেষ</p>
+            <p class="text-xs text-slate-500">ভাউচার অনুযায়ী সাজানো — উপর থেকে নিচে, পাশে চলমান মোট স্বয়ংক্রিয়</p>
           </div>
-          <button type="button" onclick="window.print()" class="px-3.5 py-1.5 bg-slate-100 rounded-xl text-xs font-bold text-slate-700 cursor-pointer"><i class="fa-solid fa-print"></i> প্রিন্ট</button>
+          <button type="button" onclick="window.print()" class="no-print px-3.5 py-1.5 bg-slate-100 rounded-xl text-xs font-bold text-slate-700 cursor-pointer"><i class="fa-solid fa-print"></i> প্রিন্ট</button>
         </div>
         <div class="bg-white rounded-2xl border overflow-x-auto shadow-sm">
           <table class="w-full text-xs text-left">
@@ -601,6 +634,7 @@
                 <div class="flex justify-between"><span>সদস্য সঞ্চয় স্থিতি (DPS):</span><b id="bs-mem-savings" class="font-mono">৳ ০</b></div>
                 <div class="flex justify-between"><span>পুঞ্জীভূত পরিচালন উদ্বৃত্ত/মুনাফা:</span><b id="bs-net-surplus" class="font-mono">৳ ০</b></div>
                 <div class="border-t-2 border-purple-400 pt-2 flex justify-between font-bold text-sm text-purple-900 bg-purple-100/60 p-2 rounded-lg"><span>সর্বমোট মূলধন ও দায়:</span><span id="bs-total-liabilities" class="font-mono">৳ ০</span></div>
+                <div class="flex justify-between"><span>পার্থক্য (পরিসম্পদ − মূলধন ও দায়):</span><b id="bs-diff" class="font-mono">৳ ০</b></div>
               </div>
             </div>
           </div>
@@ -959,35 +993,47 @@
   <div id="idcard-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 p-4 no-print">
     <div class="bg-white rounded-2xl w-full max-w-md p-4 space-y-3 max-h-[92vh] overflow-y-auto">
       <div id="idcard-print" style="background:#ffffff;border-radius:16px;overflow:hidden;font-family:inherit;">
-        <div style="background:linear-gradient(135deg,#1e1b4b 0%,#4338ca 55%,#0e7490 100%);border-radius:14px;padding:16px;color:#ffffff;">
-          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+        <div style="position:relative;width:100%;aspect-ratio:85.6/53.98;background:linear-gradient(135deg,#0f0c29 0%,#1e1b4b 38%,#4338ca 65%,#0e7490 100%);border-radius:14px;padding:10px 14px;color:#ffffff;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;gap:5px;">
+          <div style="position:absolute;right:-35px;top:-45px;width:140px;height:140px;border-radius:50%;background:radial-gradient(circle,rgba(245,158,11,.45) 0%,rgba(245,158,11,0) 70%);"></div>
+          <div style="position:absolute;left:-25px;bottom:-55px;width:160px;height:160px;border-radius:50%;background:radial-gradient(circle,rgba(16,185,129,.35) 0%,rgba(16,185,129,0) 70%);"></div>
+          <p style="position:absolute;right:10px;bottom:34px;margin:0;font-size:22px;font-weight:700;color:rgba(255,255,255,.07);letter-spacing:2px;">আশার আলো</p>
+          <div style="position:relative;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
             <div>
-              <p style="font-weight:700;font-size:15px;margin:0;">আশার আলো সমবায় সমিতি লিঃ</p>
-              <p style="font-size:10px;color:#c7d2fe;margin:2px 0 0;">পূর্ব গুমানমর্দ্দন, হাটহাজারী, চট্টগ্রাম</p>
+              <p style="font-weight:700;font-size:13px;margin:0;line-height:1.25;">আশার আলো সমবায় সমিতি লিঃ</p>
+              <p style="font-size:9px;color:#c7d2fe;margin:2px 0 0;">পূর্ব গুমানমর্দ্দন, হাটহাজারী, চট্টগ্রাম</p>
             </div>
             <span style="background:#f59e0b;color:#1e1b4b;font-size:9px;font-weight:700;padding:3px 8px;border-radius:999px;white-space:nowrap;">SMART ID CARD</span>
           </div>
-          <div style="margin-top:14px;width:46px;height:34px;border-radius:6px;background:linear-gradient(135deg,#fde68a,#fbbf24 45%,#b45309);border:1px solid #92400e;position:relative;overflow:hidden;">
-            <div style="position:absolute;left:0;right:0;top:50%;height:1px;background:#92400e;opacity:.55;"></div>
-            <div style="position:absolute;top:0;bottom:0;left:50%;width:1px;background:#92400e;opacity:.55;"></div>
-            <div style="position:absolute;left:7px;top:4px;bottom:4px;width:9px;border:1px solid #92400e;border-radius:3px;opacity:.55;"></div>
-            <div style="position:absolute;right:7px;top:4px;bottom:4px;width:9px;border:1px solid #92400e;border-radius:3px;opacity:.55;"></div>
+          <div style="position:relative;display:flex;align-items:center;gap:10px;">
+            <div style="width:40px;height:30px;border-radius:6px;background:linear-gradient(135deg,#fde68a,#fbbf24 45%,#b45309);border:1px solid #92400e;position:relative;overflow:hidden;flex-shrink:0;">
+              <div style="position:absolute;left:0;right:0;top:50%;height:1px;background:#92400e;opacity:.55;"></div>
+              <div style="position:absolute;top:0;bottom:0;left:50%;width:1px;background:#92400e;opacity:.55;"></div>
+              <div style="position:absolute;left:6px;top:4px;bottom:4px;width:8px;border:1px solid #92400e;border-radius:3px;opacity:.55;"></div>
+              <div style="position:absolute;right:6px;top:4px;bottom:4px;width:8px;border:1px solid #92400e;border-radius:3px;opacity:.55;"></div>
+            </div>
+            <div style="position:relative;width:20px;height:20px;flex-shrink:0;">
+              <span style="position:absolute;left:0;top:3px;width:7px;height:14px;border:2px solid rgba(255,255,255,.9);border-color:transparent transparent transparent rgba(255,255,255,.9);border-radius:50%;"></span>
+              <span style="position:absolute;left:5px;top:1px;width:10px;height:18px;border:2px solid rgba(255,255,255,.9);border-color:transparent transparent transparent rgba(255,255,255,.9);border-radius:50%;"></span>
+              <span style="position:absolute;left:10px;top:-1px;width:13px;height:22px;border:2px solid rgba(255,255,255,.9);border-color:transparent transparent transparent rgba(255,255,255,.9);border-radius:50%;"></span>
+            </div>
+            <div style="width:24px;height:24px;border-radius:50%;background:radial-gradient(circle,#fef3c7,#f59e0b 45%,#92400e 90%);opacity:.9;flex-shrink:0;"></div>
           </div>
-          <div style="display:flex;align-items:center;gap:12px;margin-top:12px;">
-            <img id="idcard-photo" src="" alt="" style="width:64px;height:64px;border-radius:999px;object-fit:cover;border:2px solid #f59e0b;flex-shrink:0;" />
+          <div style="position:relative;display:flex;align-items:center;gap:10px;">
+            <img id="idcard-photo" src="" alt="" style="width:48px;height:48px;border-radius:999px;object-fit:cover;border:2px solid #f59e0b;flex-shrink:0;" />
             <div style="flex:1;min-width:0;">
-              <p id="idcard-name" style="font-weight:700;font-size:16px;color:#ffffff;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></p>
-              <p id="idcard-role" style="font-size:12px;color:#fde68a;font-weight:700;margin:2px 0 0;"></p>
+              <p id="idcard-name" style="font-weight:700;font-size:14px;color:#ffffff;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></p>
+              <p id="idcard-role" style="font-size:11px;color:#fde68a;font-weight:700;margin:2px 0 0;"></p>
             </div>
-            <div style="background:#ffffff;border-radius:8px;padding:4px;width:72px;height:72px;flex-shrink:0;">
-              <div id="idcard-qr" style="width:64px;height:64px;"></div>
+            <div style="background:#ffffff;border-radius:8px;padding:3px;width:62px;height:62px;flex-shrink:0;">
+              <div id="idcard-qr" style="width:56px;height:56px;"></div>
             </div>
           </div>
-          <div style="display:flex;justify-content:space-between;gap:8px;margin-top:14px;">
-            <div><p style="font-size:9px;color:#c7d2fe;margin:0;letter-spacing:1px;">কার্ড নং</p><p id="idcard-number" style="font-family:monospace;font-size:15px;font-weight:700;letter-spacing:2px;margin:2px 0 0;"></p></div>
-            <div style="text-align:right;"><p style="font-size:9px;color:#c7d2fe;margin:0;letter-spacing:1px;">VALID FROM</p><p id="idcard-valid" style="font-size:13px;font-weight:700;margin:2px 0 0;"></p></div>
+          <div style="position:relative;display:flex;justify-content:space-between;gap:8px;">
+            <div><p style="font-size:9px;color:#c7d2fe;margin:0;letter-spacing:1px;">কার্ড নং</p><p id="idcard-number" style="font-family:monospace;font-size:14px;font-weight:700;letter-spacing:2px;margin:2px 0 0;"></p></div>
+            <div style="text-align:right;"><p style="font-size:9px;color:#c7d2fe;margin:0;letter-spacing:1px;">VALID FROM</p><p id="idcard-valid" style="font-size:12px;font-weight:700;margin:2px 0 0;"></p></div>
           </div>
         </div>
+        <div style="height:26px;background:linear-gradient(180deg,#1f2937,#000000);margin-top:10px;border-radius:4px;"></div>
         <div id="idcard-details" style="padding:12px 16px 4px;font-size:13px;color:#334155;"></div>
         <div style="background:#f1f5f9;text-align:center;font-size:10px;color:#64748b;padding:8px;">এই কার্ডটি আশার আলো সমবায় সমিতি লিমিটেডের সম্পত্তি</div>
       </div>
@@ -1008,7 +1054,7 @@
     const ADMIN_EMAIL = "jesmulhasan69@gmail.com"; // অ্যাডমিন প্যানেল কন্ট্রোল করার জন্য আপনার জিমেইল
     const OFFICIAL_EMAIL = "asharaloco2010@gmail.com"; // সমিতির অফিসিয়াল মেইল - এটাও অ্যাডমিন
     const ADMIN_EMAILS = [ADMIN_EMAIL, OFFICIAL_EMAIL];
-    const DB_KEY = "ashar_alo_perfect_v99";
+    const LOCAL_SETTINGS_KEY = "ashar_alo_local_settings_v1";
 
     let state = {
       config: { orgName: "আশার আলো সমবায় সমিতি লিমিটেড", currency: "৳" },
@@ -1032,8 +1078,9 @@
     let calcExpression = "0";
 
     window.addEventListener('DOMContentLoaded', () => {
-      loadStateFromStorage();
+      loadLocalSettings();
       setupAuth();
+      fbInitAuth();
       recalculateBalances();
       renderAll();
       syncFromGoogleSheet();
@@ -1128,24 +1175,125 @@
     }
     // -----------------------------
 
-    function saveStateToStorage() { try { localStorage.setItem(DB_KEY, JSON.stringify(state)); } catch(e){} }
-    function loadStateFromStorage() {
-      const data = localStorage.getItem(DB_KEY);
+    // হিসাবের ডেটা (ক্যাশবুক, সদস্য, পরিচালক, বিনিয়োগ, মতামত) শুধু গুগল শিটে থাকে — লোকাল স্টোরেজে আর জমা হয় না।
+    // ব্যাংক হিসাব, নোটিশ, নিজের যোগ করা খাত — Firebase Realtime Database-e sync হয় (সব ডিভাইসে দেখাবে); অফলাইনে দেখার জন্য লোকালেও থাকে।
+    function saveLocalSettings() { try { localStorage.setItem(LOCAL_SETTINGS_KEY, JSON.stringify({ bankAccounts: state.bankAccounts, notices: state.notices, customDropdownCategories: state.customDropdownCategories, visitorLog: state.visitorLog })); } catch(e){} fbPushToCloud(); }
+    function loadLocalSettings() {
+      const data = localStorage.getItem(LOCAL_SETTINGS_KEY);
       if (data) {
         try {
           const parsed = JSON.parse(data);
-          state = Object.assign(state, parsed);
-          if (state.bankAccounts) { const _ucb = state.bankAccounts.find(b => b.id === "ucb" || (b.name || "").includes("UCB")); if (_ucb) { _ucb.accNo = "0883201000063726"; _ucb.branch = "Hathazari Branch"; _ucb.holders = "Md Rashedul Islam, Md Jesmul Hasan and Mir Sarwarul Alam"; } }
-          if (!state.visitorLog) state.visitorLog = [];
-          if (!state.feedbacks) state.feedbacks = [];
-          if (!state.customDropdownCategories) state.customDropdownCategories = { expense: [], income: [], member: [], director: [] };
+          if (parsed.bankAccounts && parsed.bankAccounts.length > 0) state.bankAccounts = parsed.bankAccounts;
+          if (parsed.notices) state.notices = parsed.notices;
+          if (parsed.customDropdownCategories) state.customDropdownCategories = parsed.customDropdownCategories;
+          if (parsed.visitorLog) state.visitorLog = parsed.visitorLog;
         } catch(e){}
       }
     }
 
+    // ===== Firebase Realtime Database (Ashar Alo project) =====
+    // Notish, bank hisab, nijer jog kora khaat — ei 3 ta ekhan theke sob device-e sync hobe.
+    // Hisab-er data (voucher, sodosso, porichalok, biniyog, motamot) ager moto Google Sheet-ei thakbe.
+    // databaseURL: config-e chilo na; Data tab-er link (asia-southeast1) miliye bosano hoyeche.
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyD6WGY9B8Ikm-D3a-p_c4A28aDRBbCREmE",
+      authDomain: "ashar-alo-5e3f8.firebaseapp.com",
+      databaseURL: "https://ashar-alo-5e3f8-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "ashar-alo-5e3f8",
+      storageBucket: "ashar-alo-5e3f8.firebasestorage.app",
+      messagingSenderId: "1055875129730",
+      appId: "1:1055875129730:web:19c256ab0678a4be23ef9b"
+    };
+    let fbApp = null, fbAuth = null, fbDb = null;
+    let fbSyncStarted = false, fbApplying = false, fbInitialSyncDone = false, fbDbErrorShown = false, fbSigningOut = false;
+    let fbLoaded = { notices: false, bankAccounts: false, customCategories: false };
+    try {
+      if (typeof firebase !== "undefined") {
+        fbApp = firebase.initializeApp(FIREBASE_CONFIG);
+        fbAuth = firebase.auth();
+        fbDb = firebase.database();
+      }
+    } catch (e) { console.warn("Firebase init hoyni:", e); }
+
+    function fbSsGet(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
+    function fbSsSet(k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} }
+    function fbSsDel(k) { try { sessionStorage.removeItem(k); } catch (e) {} }
+    function fbIsAdminEmail(email) { return ADMIN_EMAILS.map(function(e){ return e.toLowerCase(); }).indexOf((email || "").toLowerCase()) !== -1; }
+
+    // Local-e kicu bodle gelei (notish/bank/khaat) Firebase-e pathano — tobe prothombar cloud theke data na asa porjonto na,
+    // jate purono local data diye notun cloud data muche na jay.
+    function fbPushToCloud() {
+      if (!fbDb || !fbAuth || !fbAuth.currentUser || fbApplying || !fbInitialSyncDone) return;
+      if (!fbIsAdminEmail(fbAuth.currentUser.email)) return; // rules: likhte parbe shudhu 2 admin
+      try {
+        fbDb.ref("ashar_alo/notices").set(state.notices || []);
+        fbDb.ref("ashar_alo/bankAccounts").set(state.bankAccounts || []);
+        fbDb.ref("ashar_alo/customCategories").set(state.customDropdownCategories || {});
+      } catch (e) { console.warn("Firebase-e save hoyni:", e); }
+    }
+    // Cloud-e oi jayga khali thakle ei device-er local data diye prothombar seed kora
+    function fbSeedRef(key) {
+      if (!fbDb || !fbAuth || !fbAuth.currentUser) return;
+      if (!fbIsAdminEmail(fbAuth.currentUser.email)) return;
+      try {
+        if (key === "notices") fbDb.ref("ashar_alo/notices").set(state.notices || []);
+        else if (key === "bankAccounts") fbDb.ref("ashar_alo/bankAccounts").set(state.bankAccounts || []);
+        else if (key === "customCategories") fbDb.ref("ashar_alo/customCategories").set(state.customDropdownCategories || {});
+      } catch (e) { console.warn("Firebase seed hoyni:", e); }
+    }
+    function fbApplyRef(key, snap, applyFn) {
+      const val = snap.val();
+      fbApplying = true;
+      try {
+        if (val === null || val === undefined) { fbSeedRef(key); }
+        else { applyFn(val); saveLocalSettings(); renderAll(); }
+      } finally { fbApplying = false; }
+      fbLoaded[key] = true;
+      if (fbLoaded.notices && fbLoaded.bankAccounts && fbLoaded.customCategories) fbInitialSyncDone = true;
+    }
+    function fbStartSync() {
+      if (!fbDb || !fbAuth || !fbAuth.currentUser || fbSyncStarted) return;
+      fbSyncStarted = true;
+      const onErr = function(err) {
+        if (fbDbErrorShown) return; fbDbErrorShown = true;
+        alert("Firebase database-er sathe jogajog hocche na. Realtime Database banano hoyeche kina ar Data tab-er link ta thik ache kina dekho.\n(" + (err && err.message ? err.message : err) + ")");
+      };
+      fbDb.ref("ashar_alo/notices").on("value", function(snap) { fbApplyRef("notices", snap, function(v) { if (Array.isArray(v)) state.notices = v; }); }, onErr);
+      fbDb.ref("ashar_alo/bankAccounts").on("value", function(snap) { fbApplyRef("bankAccounts", snap, function(v) { if (Array.isArray(v) && v.length > 0) state.bankAccounts = v; }); }, onErr);
+      fbDb.ref("ashar_alo/customCategories").on("value", function(snap) { fbApplyRef("customCategories", snap, function(v) { if (v && typeof v === "object") { ["expense", "income", "member", "director"].forEach(function(g) { if (Array.isArray(v[g]) && v[g].length > 0) state.customDropdownCategories[g] = v[g]; }); } }); }, onErr);
+    }
+    // Portal-e Gmail login-er pore Firebase-eo Google diye sign-in kora hoy (redirect),
+    // karon nirapod rules-e porte hole Firebase login lage. Prothombar ekbar Google account chooser ashte pare.
+    function fbEnsureSignIn() {
+      if (!fbAuth || fbAuth.currentUser) return;
+      if (!currentUser || fbSigningOut) return;
+      if (fbSsGet("fb_redirect_started")) return;
+      if (fbSsGet("fb_auth_failed")) return;
+      try {
+        fbSsSet("fb_redirect_started", "1");
+        fbAuth.signInWithRedirect(new firebase.auth.GoogleAuthProvider());
+      } catch (e) {
+        fbSsDel("fb_redirect_started"); fbSsSet("fb_auth_failed", "1");
+        alert("Firebase login hoyni. Firebase console-e Authentication > Sign-in method-e Google on ache kina ar Authorized domains-e ashar-alo-2010.vercel.app ache kina dekho.\n(" + (e && e.message ? e.message : e) + ")");
+      }
+    }
+    function fbInitAuth() {
+      if (!fbAuth) return;
+      fbAuth.getRedirectResult().then(function() {
+        fbSsDel("fb_redirect_started");
+      }).catch(function(e) {
+        fbSsDel("fb_redirect_started"); fbSsSet("fb_auth_failed", "1");
+        alert("Firebase login hoyni. Firebase console-e Authentication > Sign-in method-e Google on ache kina ar Authorized domains-e ashar-alo-2010.vercel.app ache kina dekho.\n(" + (e && e.message ? e.message : e) + ")");
+      });
+      fbAuth.onAuthStateChanged(function(user) {
+        if (user) { fbStartSync(); }
+        else { fbEnsureSignIn(); }
+      });
+    }
+
     function resetLocalStorageAndSync() {
       if (confirm("আপনি কি নিশ্চিতভাবে ব্রাউজার ক্যাশ ক্লিয়ার করে গুগল শিট থেকে ফ্রেশ ডাটা আনতে চান?")) {
-        localStorage.removeItem(DB_KEY);
+        localStorage.removeItem(LOCAL_SETTINGS_KEY);
         state.cashbook = []; state.members = []; state.directors = []; state.investments = [];
         recalculateBalances(); renderAll(); syncFromGoogleSheet();
         alert("ক্যাশ রিসেট সফল হয়েছে! গুগল শিট থেকে সম্পূর্ণ ডেটা লোড হচ্ছে...");
@@ -1165,6 +1313,7 @@
         if (resp && resp.success && resp.data) applySyncedData(resp.data);
       };
       const script = document.createElement('script'); script.id = callbackName;
+      script.onerror = function() { try { delete window[callbackName]; } catch(e){} alert("গুগল শিটের সাথে সংযোগ পাওয়া যায়নি। ইন্টারনেট চেক করে উপরের সবুজ Sync বাটন চাপ দিয়ে আবার চেষ্টা করুন।"); };
       script.src = `${API_URL}?type=all&callback=${callbackName}&_t=${Date.now()}`;
       document.head.appendChild(script);
     }
@@ -1186,15 +1335,15 @@
       if (data.directors && data.directors.length > 0) {
         state.directors = data.directors.map(d => {
           const dId = (d.id || d["সদস্য আইডি (Member_ID)"] || "").trim();
-          let cbShare = 0;
-          (state.cashbook || []).forEach(c => { if (c.personId && c.personId.trim() === dId && c.category.includes("শেয়ার")) cbShare += ((c.cashIn || 0) - (c.cashOut || 0)); });
+          let cbShare = 0; let hasCbShare = false;
+          (state.cashbook || []).forEach(c => { if (c.personId && c.personId.trim() === dId && c.category.includes("শেয়ার")) { hasCbShare = true; cbShare += ((c.cashIn || 0) - (c.cashOut || 0)); } });
           const localDir = (state.directors || []).find(x => x.id === dId);
           const fallback = Number(d.shareCapital || d.totalSavings || d["মোট সঞ্চয় জমা (৳)"]) || 0;
           return {
             id: dId, name: d.name || d["পূর্ণ নাম (Full_Name)"] || "", designation: d.designation || d["পদবী / বিবরণ (Designation)"] || "পরিচালক (Director)",
             mobile: d.mobile || d["মোবাইল (Mobile_No)"] || "", nid: d.nid || d["জাতীয় পরিচয়পত্র (NID)"] || "",
             email: d.email || d["জিমেেইল"] || (localDir ? localDir.email : ""),
-            shareCapital: cbShare > 0 ? cbShare : fallback, joiningDate: d.joiningDate || d["যোগদানের তারিখ"] || "2010-01-01",
+            shareCapital: hasCbShare ? Math.max(0, cbShare) : fallback, joiningDate: d.joiningDate || d["যোগদানের তারিখ"] || "2010-01-01",
             photoUrl: (localDir && localDir.photoUrl) ? localDir.photoUrl : (d.photoUrl || "")
           };
         });
@@ -1203,14 +1352,14 @@
       if (data.members && data.members.length > 0) {
         state.members = data.members.map(m => {
           const mId = (m.id || m["সদস্য আইডি (Member_ID)"] || "").trim();
-          let cbSavings = 0;
-          (state.cashbook || []).forEach(c => { if (c.personId && c.personId.trim() === mId && c.category.includes("সঞ্চয়")) cbSavings += ((c.cashIn || 0) - (c.cashOut || 0)); });
+          let cbSavings = 0; let hasCbSavings = false;
+          (state.cashbook || []).forEach(c => { if (c.personId && c.personId.trim() === mId && c.category.includes("সঞ্চয়")) { hasCbSavings = true; cbSavings += ((c.cashIn || 0) - (c.cashOut || 0)); } });
           const localMem = (state.members || []).find(x => x.id === mId);
           const fallback = Number(m.totalSavings || m["মোট সঞ্চয় জমা (৳)"]) || 0;
           return {
             id: mId, name: m.name || m["পূর্ণ নাম (Full_Name)"] || "", mobile: m.mobile || m["মোবাইল (Mobile_No)"] || "",
             nid: m.nid || m["জাতীয় পরিচয়পত্র (NID)"] || "", email: m.email || m["জিমেেইল"] || (localMem ? localMem.email : ""),
-            monthlySavings: 1000, totalSavings: cbSavings > 0 ? cbSavings : fallback,
+            monthlySavings: 1000, totalSavings: hasCbSavings ? Math.max(0, cbSavings) : fallback,
             joiningDate: m.joiningDate || m["যোগদানের তারিখ"] || "2026-01-01", photoUrl: (localMem && localMem.photoUrl) ? localMem.photoUrl : (m.photoUrl || "")
           };
         });
@@ -1236,7 +1385,24 @@
       }
 
       if (data.feedbacks && data.feedbacks.length > 0) { state.feedbacks = data.feedbacks.map(f => ({ name: f.name || f["নাম"] || "", message: f.message || f["মতামত"] || f["অভিযোগ"] || "", date: f.date || f["তারিখ"] || "", type: f.type || f["ধরন"] || "মতামত" })); }
-      recalculateBalances(); saveStateToStorage(); renderAll(); openPendingIdCard();
+
+      if (data.notices && data.notices.length > 0) { state.notices = data.notices.map(n => ({ id: n.id || n["আইডি"] || "", title: n.title || n["শিরোনাম"] || "", date: n.date || n["তারিখ"] || "", ref: n.ref || n["স্মারক"] || "", content: n.content || n["বিবরণ"] || "", signatory: n.signatory || n["স্বাক্ষরকারী"] || "" })); }
+
+      if (data.bankAccounts && data.bankAccounts.length > 0) {
+        const incomingBanks = data.bankAccounts.map(b => ({ id: b.id || ("bank_" + (b.accNo || "")), name: b.name || b["ব্যাংক"] || "", accNo: b.accNo || b["হিসাব নম্বর"] || "", branch: b.branch || b["শাখা"] || "", holders: b.holders || b["হিসাবধারী"] || "" }));
+        const mergedBanks = (state.bankAccounts || []).slice();
+        incomingBanks.forEach(b => { if (b.accNo && !mergedBanks.some(x => x.accNo === b.accNo)) mergedBanks.push(b); });
+        state.bankAccounts = mergedBanks;
+      }
+
+      if (data.customCategories) {
+        ["expense", "income", "member", "director"].forEach(g => {
+          const arr = data.customCategories[g];
+          if (Array.isArray(arr)) { if (!state.customDropdownCategories[g]) state.customDropdownCategories[g] = []; arr.forEach(nm => { if (nm && !state.customDropdownCategories[g].includes(nm)) state.customDropdownCategories[g].push(nm); }); }
+        });
+      }
+
+      recalculateBalances(); saveLocalSettings(); renderAll(); openPendingIdCard();
     }
 
     function recalculateBalances() {
@@ -1281,7 +1447,7 @@
       const todayDate = new Date().toLocaleDateString('bn-BD');
       state.visitorLog.unshift({ date: todayDate, time: timeNow, id: currentUser.id, name: currentUser.name });
       if(state.visitorLog.length > 50) state.visitorLog.pop();
-      saveStateToStorage();
+      saveLocalSettings();
 
       const badge = document.getElementById("user-display-badge");
       if (badge && currentUser) { badge.innerHTML = `<span>${currentUser.name}</span><span class="text-[9px] text-emerald-300 ml-1">(${currentUser.id})</span>`; }
@@ -1292,9 +1458,10 @@
       });
 
       switchView('home'); renderAll(); openPendingIdCard();
+      fbEnsureSignIn();
     }
 
-    function handleLogout() { try { localStorage.removeItem("somiti_active_session"); } catch(e){} try { sessionStorage.removeItem("somiti_active_session"); } catch(e){} location.reload(); }
+    function handleLogout() { try { if (fbAuth) { fbSigningOut = true; fbAuth.signOut(); } } catch(e){} try { localStorage.removeItem("somiti_active_session"); } catch(e){} try { sessionStorage.removeItem("somiti_active_session"); } catch(e){} location.reload(); }
     function toggleSideMenu() { document.getElementById("side-menu-drawer").classList.toggle("hidden"); }
     function menuNavigate(view) { toggleSideMenu(); switchView(view); }
 
@@ -1461,7 +1628,7 @@
     function deletePerson(personId, isDirector) {
       if (!confirm(`আপনি কি সত্যিই ${personId} ডিলিট করতে চান?`)) return;
       if (isDirector) state.directors = state.directors.filter(x => x.id !== personId); else state.members = state.members.filter(x => x.id !== personId);
-      saveStateToStorage(); renderAll();
+      saveLocalSettings(); renderAll();
     }
 
     function filterMembersList() {
@@ -1487,7 +1654,7 @@
             <td class="p-3 text-right font-bold text-emerald-600 font-mono">${c.cashIn ? formatBDT(c.cashIn) : '-'}</td>
             <td class="p-3 text-right font-bold text-rose-600 font-mono">${c.cashOut ? formatBDT(c.cashOut) : '-'}</td>
             <td class="p-3 text-right font-bold font-mono">${formatBDT(c.balance)}</td>
-            <td class="p-3 text-center">
+            <td class="p-3 text-center no-print">
               <div class="inline-flex items-center gap-1.5">
                 <button onclick="showInvoiceReceipt('${c.voucherNo}')" class="p-1 text-indigo-600 hover:text-indigo-800" title="রিসিট"><i class="fa-solid fa-receipt"></i></button>
                 ${isAdmin ? `
@@ -1505,7 +1672,7 @@
     function isProfitEntry(c) { const inAmt = Number(c.cashIn) || 0; const cat = c.category || ""; return inAmt > 0 && (cat.includes("মুনাফা") || cat.includes("লাভ") || cat.includes("ফি") || cat.includes("বিক্রি")); }
     function renderExpenseLedger() {
       const tbody = document.getElementById("expense-ledger-body"); if (!tbody) return; tbody.innerHTML = '';
-      const rows = (state.cashbook || []).filter(isExpenseEntry).slice().sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+      const rows = (state.cashbook || []).filter(isExpenseEntry).slice().sort((a, b) => (a.voucherNo || "").localeCompare(b.voucherNo || "", undefined, { numeric: true }) || (a.date || "").localeCompare(b.date || ""));
       let total = 0;
       if (rows.length === 0) { tbody.innerHTML = '<tr><td colspan="7" class="p-4 text-center text-slate-400">কোনো খরচের রেকর্ড নেই</td></tr>'; }
       rows.forEach(c => { total += Number(c.cashOut) || 0; tbody.innerHTML += `<tr class="hover:bg-slate-50 transition"><td class="p-3 font-semibold">${c.date}</td><td class="p-3 font-mono font-bold text-indigo-700">${c.voucherNo}</td><td class="p-3"><b>${c.personName || '-'}</b><br><span class="text-[10px] text-slate-400">${c.personId || ''}</span></td><td class="p-3 font-semibold">${c.category}</td><td class="p-3">${c.method || ''}</td><td class="p-3 text-right font-bold text-rose-600 font-mono">${formatBDT(c.cashOut)}</td><td class="p-3 text-right font-bold font-mono">${formatBDT(total)}</td></tr>`; });
@@ -1513,7 +1680,7 @@
     }
     function renderProfitLedger() {
       const tbody = document.getElementById("profit-ledger-body"); if (!tbody) return; tbody.innerHTML = '';
-      const rows = (state.cashbook || []).filter(isProfitEntry).slice().sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+      const rows = (state.cashbook || []).filter(isProfitEntry).slice().sort((a, b) => (a.voucherNo || "").localeCompare(b.voucherNo || "", undefined, { numeric: true }) || (a.date || "").localeCompare(b.date || ""));
       let total = 0;
       if (rows.length === 0) { tbody.innerHTML = '<tr><td colspan="7" class="p-4 text-center text-slate-400">কোনো লাভের রেকর্ড নেই</td></tr>'; }
       rows.forEach(c => { total += Number(c.cashIn) || 0; tbody.innerHTML += `<tr class="hover:bg-slate-50 transition"><td class="p-3 font-semibold">${c.date}</td><td class="p-3 font-mono font-bold text-indigo-700">${c.voucherNo}</td><td class="p-3"><b>${c.personName || '-'}</b><br><span class="text-[10px] text-slate-400">${c.personId || ''}</span></td><td class="p-3 font-semibold">${c.category}</td><td class="p-3">${c.method || ''}</td><td class="p-3 text-right font-bold text-emerald-600 font-mono">${formatBDT(c.cashIn)}</td><td class="p-3 text-right font-bold font-mono">${formatBDT(total)}</td></tr>`; });
@@ -1556,7 +1723,7 @@
       const date = new Date().toISOString().split('T')[0];
       if (!state.feedbacks) state.feedbacks = [];
       state.feedbacks.push({ name: name, message: msg, date: date, type: type });
-      saveStateToStorage(); renderFeedbacks();
+      saveLocalSettings(); renderFeedbacks();
       document.getElementById("fb-message").value = "";
       if (API_URL && !API_URL.includes("your-script-id")) {
         const qp = new URLSearchParams({ action: "save_feedback", type: type, name: name, message: msg, date: date, recipientEmail: OFFICIAL_EMAIL, adminEmail: OFFICIAL_EMAIL, _t: Date.now() });
@@ -1630,7 +1797,7 @@
       document.getElementById("idcard-details").innerHTML = rows.map(r => `<div style="display:flex;justify-content:space-between;gap:12px;border-bottom:1px dashed #e2e8f0;padding:6px 0;"><span style="color:#64748b;font-weight:700;">${r[0]}</span><b style="color:#1e293b;text-align:right;">${r[1]}</b></div>`).join("");
       openModal("idcard-modal");
       const qrBox = document.getElementById("idcard-qr"); qrBox.innerHTML = "";
-      if (typeof QRCode !== "undefined") new QRCode(qrBox, { text: personCardUrl(id), width: 64, height: 64, colorDark: "#1e1b4b", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.M });
+      if (typeof QRCode !== "undefined") new QRCode(qrBox, { text: personCardUrl(id), width: 56, height: 56, colorDark: "#1e1b4b", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.M });
       window._currentIdCard = { id: id, name: p.name };
     }
     function downloadIdCard() {
@@ -1662,20 +1829,28 @@
       if (!name || !accNo) return;
       if ((state.bankAccounts || []).some(b => b.accNo === accNo)) { alert("এই হিসাব নম্বরটি আগেই যোগ করা আছে।"); return; }
       if (!state.bankAccounts) state.bankAccounts = [];
-      state.bankAccounts.push({ id: "bank_" + Date.now(), name: name, accNo: accNo, branch: branch, holders: holders });
-      saveStateToStorage(); renderAll();
+      const newBankId = "bank_" + Date.now();
+      state.bankAccounts.push({ id: newBankId, name: name, accNo: accNo, branch: branch, holders: holders });
+      saveLocalSettings(); renderAll();
+      if (API_URL && !API_URL.includes("your-script-id")) { const qp = new URLSearchParams({ action: "save_bank_account", bankId: newBankId, bankName: name, accNo: accNo, branch: branch, holders: holders, _t: Date.now() }); const s = document.createElement('script'); s.src = `${API_URL}?${qp.toString()}`; document.body.appendChild(s); }
       ["newBankName", "newBankBranch", "newBankAccNo", "newBankHolders"].forEach(id => document.getElementById(id).value = "");
       alert("নতুন ব্যাংক হিসাব যোগ হয়েছে।");
     }
     function deleteBankAccount(id) {
       if (!confirm("এই ব্যাংক হিসাবটি মুছে ফেলতে চান?")) return;
+      const delBank = (state.bankAccounts || []).find(b => b.id === id);
       state.bankAccounts = (state.bankAccounts || []).filter(b => b.id !== id);
-      saveStateToStorage(); renderAll();
+      saveLocalSettings(); renderAll();
+      if (delBank && API_URL && !API_URL.includes("your-script-id")) { const s = document.createElement('script'); s.src = `${API_URL}?action=delete_bank_account&bankId=${encodeURIComponent(id)}&accNo=${encodeURIComponent(delBank.accNo || "")}&_t=${Date.now()}`; document.body.appendChild(s); }
     }
     function renderInvestments() {
       const tbody = document.getElementById("investment-table-body");
       if (!tbody) return; tbody.innerHTML = '';
       const isAdmin = currentUser && currentUser.role === "ADMIN";
+      let totInv = 0, totProfit = 0;
+      (state.investments || []).forEach(inv => { totInv += Number(inv.amount) || 0; totProfit += Number(inv.profitReceived) || 0; });
+      const _invTotalEl = document.getElementById("stat-inv-total-card"); if (_invTotalEl) _invTotalEl.innerText = formatBDT(totInv);
+      const _invProfitEl = document.getElementById("stat-inv-profit-card"); if (_invProfitEl) _invProfitEl.innerText = formatBDT(totProfit);
 
       (state.investments || []).forEach(inv => {
         tbody.innerHTML += `
@@ -1710,7 +1885,7 @@
       if (filterMonth) {
         document.getElementById("rp-report-subtitle").innerText = `${filterMonth} মাসের আসল প্রাপ্তি ও পরিশোধ বিবরণী`;
         document.getElementById("pl-report-subtitle").innerText = `${filterMonth} মাসের পরিচালন আয় ও ব্যয়ের হিসাব`;
-        document.getElementById("bs-report-subtitle").innerText = `${filterMonth} মাসের সমাপনী উদ্বৃত্তপত্র`;
+        document.getElementById("bs-report-subtitle").innerText = "বর্তমান সমাপনী উদ্বৃত্তপত্র";
         (state.cashbook || []).forEach(c => {
           if (c.date && c.date < filterMonth) {
             const net = (Number(c.cashIn) || 0) - (Number(c.cashOut) || 0); const m = (c.method || "").toLowerCase();
@@ -1783,12 +1958,23 @@
       let dirCap = (state.directors || []).reduce((a, b) => a + (Number(b.shareCapital) || 0), 0);
       let memSav = (state.members || []).reduce((a, b) => a + (Number(b.totalSavings) || 0), 0);
       
-      let retainedSurplus = (totalAssets - dirCap - memSav);
+      // পুঞ্জীভূত মুনাফা = সমস্ত সময়ের আয় − ব্যয় (আয়-ব্যয় হিসাবের নিয়মেই, মাসের ফিল্টার ছাড়া)
+      let allTimeInc = 0, allTimeExp = 0;
+      (state.cashbook || []).forEach(c => {
+        const cat = c.category || "বিবিধ";
+        if (cat.includes("তহবিল স্থানান্তর")) return;
+        const cin = Number(c.cashIn) || 0, cout = Number(c.cashOut) || 0;
+        if (cin > 0 && (cat.includes("মুনাফা") || cat.includes("লাভ") || cat.includes("ফি") || cat.includes("বিক্রি") || cat.includes("আয়"))) allTimeInc += cin;
+        if (cout > 0 && !cat.includes("বিনিয়োগ") && !cat.includes("ফেরত") && !cat.includes("স্থানান্তর")) allTimeExp += cout;
+      });
+      let retainedSurplus = allTimeInc - allTimeExp;
+      let totalLiabilities = dirCap + memSav + retainedSurplus;
 
       document.getElementById("bs-cash-hand").innerText = formatBDT(curCash); document.getElementById("bs-bank-amount").innerText = formatBDT(curBank);
       document.getElementById("bs-invest-amount").innerText = formatBDT(curInvest); document.getElementById("bs-total-assets").innerText = formatBDT(totalAssets);
       document.getElementById("bs-dir-capital").innerText = formatBDT(dirCap); document.getElementById("bs-mem-savings").innerText = formatBDT(memSav);
-      document.getElementById("bs-net-surplus").innerText = formatBDT(retainedSurplus); document.getElementById("bs-total-liabilities").innerText = formatBDT(totalAssets);
+      document.getElementById("bs-net-surplus").innerText = formatBDT(retainedSurplus); document.getElementById("bs-total-liabilities").innerText = formatBDT(totalLiabilities);
+      document.getElementById("bs-diff").innerText = formatBDT(totalAssets - totalLiabilities);
     }
 
     function renderCharts(dirCap, memSav) {
@@ -1843,7 +2029,7 @@
         }
       });
 
-      recalculateBalances(); saveStateToStorage(); renderAll();
+      recalculateBalances(); saveLocalSettings(); renderAll();
       if (API_URL && !API_URL.includes("your-script-id")) {
         const qp = new URLSearchParams({ action: "bulk_profit_share", data: JSON.stringify(transactions), _t: Date.now() });
         const s = document.createElement('script'); s.src = `${API_URL}?${qp.toString()}`; document.body.appendChild(s);
@@ -1896,6 +2082,14 @@
         else if (cat.includes("মূলধন ফেরত") || cat.includes("ফেরত")) inv.amount = (Number(inv.amount) || 0) + amt;
       }
     }
+    function reversePersonEffect(v) {
+      if (!v || !v.personId) return;
+      const amt = Number(v.cashIn || v.cashOut) || 0; const cat = v.category || "";
+      const m = (state.members || []).find(x => x.id === v.personId);
+      const d = (state.directors || []).find(x => x.id === v.personId);
+      if (m && cat.includes("সঞ্চয়")) m.totalSavings = Math.max(0, (Number(m.totalSavings) || 0) + (v.transType === "Cash In" ? -amt : amt));
+      if (d && cat.includes("শেয়ার")) d.shareCapital = Math.max(0, (Number(d.shareCapital) || 0) + (v.transType === "Cash In" ? -amt : amt));
+    }
     function submitInvoice(e) {
       e.preventDefault();
       const isEdit = document.getElementById("invoiceIsEdit").value === "true"; const oldVoucherId = document.getElementById("invoiceOldVoucherId").value;
@@ -1906,7 +2100,7 @@
       const note = document.getElementById("invoiceParticulars").value; let email = document.getElementById("invoiceRecipientEmail").value;
       if (!email && pId) { const _m = (state.members || []).find(x => x.id === pId); const _d = (state.directors || []).find(x => x.id === pId); email = (_m && _m.email) || (_d && _d.email) || ""; }
 
-      if (isEdit && oldVoucherId) { const oldV = (state.cashbook || []).find(x => x.voucherNo === oldVoucherId); if (oldV) reverseInvestmentEffect(oldV); state.cashbook = state.cashbook.filter(x => x.voucherNo !== oldVoucherId); }
+      if (isEdit && oldVoucherId) { const oldV = (state.cashbook || []).find(x => x.voucherNo === oldVoucherId); if (oldV) { reverseInvestmentEffect(oldV); reversePersonEffect(oldV); } state.cashbook = state.cashbook.filter(x => x.voucherNo !== oldVoucherId); }
 
       state.cashbook.push({ date: date, voucherNo: vNo, personId: pId, personName: pName, transType: tType, category: cat, particulars: note, cashIn: (tType === "Cash In" ? amt : 0), cashOut: (tType === "Cash Out" ? amt : 0), balance: 0, method: method });
 
@@ -1917,7 +2111,7 @@
         if (inv) { if (tType === "Cash Out") inv.amount = (Number(inv.amount) || 0) + amt; else if (tType === "Cash In") { if (cat.includes("মুনাফা")) inv.profitReceived = (Number(inv.profitReceived) || 0) + amt; else if (cat.includes("মূলধন ফেরত") || cat.includes("ফেরত")) inv.amount = Math.max(0, (Number(inv.amount) || 0) - amt); } }
       }
 
-      recalculateBalances(); saveStateToStorage(); closeModal("invoice-modal"); renderAll();
+      recalculateBalances(); saveLocalSettings(); closeModal("invoice-modal"); renderAll();
 
       if (API_URL && !API_URL.includes("your-script-id")) {
         const qp = new URLSearchParams({ action: "save_invoice", isEdit: isEdit ? "true" : "false", date: date, voucherNo: vNo, personId: pId, personName: pName, transType: tType, category: cat, amount: amt, accountType: method, particulars: note, recipientEmail: email, adminEmail: OFFICIAL_EMAIL, _t: Date.now() });
@@ -1941,9 +2135,9 @@
 
     function deleteInvoiceVoucher(vNo) {
       if (!confirm(`আপনি কি সত্যিই ভাউচার "${vNo}" মুছে ফেলতে চান?`)) return;
-      const delV = (state.cashbook || []).find(x => x.voucherNo === vNo); if (delV) reverseInvestmentEffect(delV);
+      const delV = (state.cashbook || []).find(x => x.voucherNo === vNo); if (delV) { reverseInvestmentEffect(delV); reversePersonEffect(delV); }
       state.cashbook = state.cashbook.filter(x => x.voucherNo !== vNo);
-      recalculateBalances(); saveStateToStorage(); renderAll();
+      recalculateBalances(); saveLocalSettings(); renderAll();
       if (API_URL && !API_URL.includes("your-script-id")) { const s = document.createElement('script'); s.src = `${API_URL}?action=delete_invoice&voucherNo=${encodeURIComponent(vNo)}&_t=${Date.now()}`; document.body.appendChild(s); }
       alert("✓ ভাউচার সফলভাবে ডিলিট হয়েছে!");
     }
@@ -2001,7 +2195,7 @@
         else { state.members.push({ id: pId, name: name, mobile: mobile, nid: nid, email: email, monthlySavings: 1000, totalSavings: 0, joiningDate: jDate, photoUrl: photo }); }
       }
 
-      saveStateToStorage(); closeModal("registration-modal"); renderAll();
+      saveLocalSettings(); closeModal("registration-modal"); renderAll();
       if (API_URL && !API_URL.includes("your-script-id")) {
         const qp = new URLSearchParams({ action: "save_member", memberId: pId, personType: isDir ? "director" : "member", fullName: name, mobileNumber: mobile, nidNumber: nid, email: email, designation: desig, joiningDate: jDate, _t: Date.now() });
         const s = document.createElement('script'); s.src = `${API_URL}?${qp.toString()}`; document.body.appendChild(s);
@@ -2015,9 +2209,9 @@
       e.preventDefault(); const org = document.getElementById("invOrg").value.trim(); const sector = document.getElementById("invSector").value;
       const date = document.getElementById("invDate").value; const rate = parseFloat(document.getElementById("invRate").value) || 0; const invId = "INV-" + ((state.investments || []).length + 1).toString().padStart(3, '0');
       state.investments.push({ id: invId, date: date, sector: sector, org: org, amount: 0, rate: rate, profitReceived: 0, source: "নগদ (Cash)" });
-      saveStateToStorage(); closeModal("investment-modal"); renderAll();
+      saveLocalSettings(); closeModal("investment-modal"); renderAll();
       if (API_URL && !API_URL.includes("your-script-id")) {
-        const qp = newSearchParams({ action: "save_investment", invId: invId, date: date, sector: sector, organization: org, returnRate: rate, _t: Date.now() });
+        const qp = new URLSearchParams({ action: "save_investment", invId: invId, date: date, sector: sector, organization: org, returnRate: rate, _t: Date.now() });
         const s = document.createElement('script'); s.src = `${API_URL}?${qp.toString()}`; document.body.appendChild(s);
       }
       alert("✓ নতুন প্রকল্প নিবন্ধিত হয়েছে!");
@@ -2042,7 +2236,7 @@
     }
     function deleteInvestmentProject(invId) {
       if (!confirm(`আপনি কি সত্যিই ${invId} প্রকল্পটি ডিলিট করতে চান?`)) return;
-      state.investments = state.investments.filter(x => x.id !== invId); saveStateToStorage(); renderAll();
+      state.investments = state.investments.filter(x => x.id !== invId); saveLocalSettings(); renderAll();
       if (API_URL && !API_URL.includes("your-script-id")) { const s = document.createElement('script'); s.src = `${API_URL}?action=delete_investment&invId=${encodeURIComponent(invId)}&_t=${Date.now()}`; document.body.appendChild(s); }
     }
 
@@ -2059,7 +2253,7 @@
       const d = new Date().toISOString().split('T')[0]; const count = (state.cashbook || []).length + 1; const vNoOut = `TR-OUT-${count}`; const vNoIn = `TR-IN-${count + 1}`;
       state.cashbook.push({ date: d, voucherNo: vNoOut, personId: "TRANSFER", personName: `স্থানান্তর (${toAcc})`, transType: "Cash Out", category: "তহবিল স্থানান্তর", particulars: `${fromAcc} হতে ${toAcc} এ স্থানান্তর`, cashIn: 0, cashOut: amt, balance: 0, method: fromAcc });
       state.cashbook.push({ date: d, voucherNo: vNoIn, personId: "TRANSFER", personName: `প্রাপ্তি (${fromAcc})`, transType: "Cash In", category: "তহবিল স্থানান্তর", particulars: `${fromAcc} হতে প্রাপ্তি`, cashIn: amt, cashOut: 0, balance: 0, method: toAcc });
-      recalculateBalances(); saveStateToStorage(); renderAll(); document.getElementById("transferAmount").value = "";
+      recalculateBalances(); saveLocalSettings(); renderAll(); document.getElementById("transferAmount").value = "";
       if (API_URL && !API_URL.includes("your-script-id")) {
         const qp = new URLSearchParams({ action: "fund_transfer", date: d, fromAcc: fromAcc, toAcc: toAcc, amount: amt, vNoOut: vNoOut, vNoIn: vNoIn, _t: Date.now() });
         const s = document.createElement('script'); s.src = `${API_URL}?${qp.toString()}`; document.body.appendChild(s);
@@ -2080,10 +2274,11 @@
       e.preventDefault(); const group = document.getElementById("newOptionTargetGroup").value; const name = document.getElementById("newOptionName").value.trim(); if (!name) return;
       if (!state.customDropdownCategories[group]) state.customDropdownCategories[group] = [];
       if (state.customDropdownCategories[group].includes(name)) return alert("এই খাতটি ইতিমধ্যে তালিকায় আছে!");
-      state.customDropdownCategories[group].push(name); saveStateToStorage(); document.getElementById("newOptionName").value = ""; renderSettingsDynamicCategories(); alert(`✓ "${name}" খাতটি সফলভাবে যুক্ত হয়েছে!`);
+      state.customDropdownCategories[group].push(name); saveLocalSettings(); document.getElementById("newOptionName").value = ""; renderSettingsDynamicCategories(); alert(`✓ "${name}" খাতটি সফলভাবে যুক্ত হয়েছে!`);
+      if (API_URL && !API_URL.includes("your-script-id")) { const qp = new URLSearchParams({ action: "save_category", group: group, name: name, _t: Date.now() }); const s = document.createElement('script'); s.src = `${API_URL}?${qp.toString()}`; document.body.appendChild(s); }
     }
 
-    function deleteDropdownOption(group, idx) { state.customDropdownCategories[group].splice(idx, 1); saveStateToStorage(); renderSettingsDynamicCategories(); }
+    function deleteDropdownOption(group, idx) { const delName = (state.customDropdownCategories[group] || [])[idx]; state.customDropdownCategories[group].splice(idx, 1); saveLocalSettings(); renderSettingsDynamicCategories(); if (delName && API_URL && !API_URL.includes("your-script-id")) { const qp = new URLSearchParams({ action: "delete_category", group: group, name: delName, _t: Date.now() }); const s = document.createElement('script'); s.src = `${API_URL}?${qp.toString()}`; document.body.appendChild(s); } }
 
     function openLedger(id, name, balance, joiningDate) {
       document.getElementById("led-name").innerText = name; document.getElementById("led-id").innerText = id; document.getElementById("led-joindate").innerText = joiningDate || '-'; document.getElementById("led-balance").innerText = formatBDT(balance);
@@ -2094,7 +2289,7 @@
     }
 
     function openAddNoticeModal() { document.getElementById("noticeTitle").value = ""; document.getElementById("noticeDate").value = new Date().toISOString().split('T')[0]; document.getElementById("noticeRef").value = `আআসম/${new Date().getFullYear()}/${((state.notices || []).length + 1).toString().padStart(2, '0')}`; document.getElementById("noticeContent").value = ""; openModal("notice-modal"); }
-    function handleNoticeSubmit(e) { e.preventDefault(); const title = document.getElementById("noticeTitle").value.trim(); const date = document.getElementById("noticeDate").value; const ref = document.getElementById("noticeRef").value.trim(); const content = document.getElementById("noticeContent").value.trim(); const signatory = document.getElementById("noticeSignatory").value.trim(); state.notices.unshift({ id: "NOT-" + Date.now().toString().slice(-4), title, date, ref, content, signatory }); saveStateToStorage(); closeModal("notice-modal"); renderNotices(); alert("✓ নোটিশ সফলভাবে প্রকাশ করা হয়েছে!"); }
+    function handleNoticeSubmit(e) { e.preventDefault(); const title = document.getElementById("noticeTitle").value.trim(); const date = document.getElementById("noticeDate").value; const ref = document.getElementById("noticeRef").value.trim(); const content = document.getElementById("noticeContent").value.trim(); const signatory = document.getElementById("noticeSignatory").value.trim(); const nid = "NOT-" + Date.now().toString().slice(-4); state.notices.unshift({ id: nid, title, date, ref, content, signatory }); saveLocalSettings(); closeModal("notice-modal"); renderNotices(); if (API_URL && !API_URL.includes("your-script-id")) { const qp = new URLSearchParams({ action: "save_notice", noticeId: nid, title: title, date: date, ref: ref, content: content, signatory: signatory, _t: Date.now() }); const s = document.createElement('script'); s.src = `${API_URL}?${qp.toString()}`; document.body.appendChild(s); } alert("✓ নোটিশ সফলভাবে প্রকাশ করা হয়েছে!"); }
     function viewNoticeOnLetterhead(id) { const n = (state.notices || []).find(x => x.id === id); if (!n) return; document.getElementById("np-ref").innerText = n.ref || '-'; document.getElementById("np-date").innerText = n.date || '-'; document.getElementById("np-title").innerText = n.title || ''; document.getElementById("np-content").innerText = n.content || ''; document.getElementById("np-signatory").innerText = n.signatory || 'সভাপতি'; openModal("notice-pad-modal"); }
     function renderNotices() { const box = document.getElementById("notices-list-container"); if (!box) return; box.innerHTML = ''; (state.notices || []).forEach(n => { box.innerHTML += `<div class="p-5 bg-white border rounded-2xl shadow-sm space-y-3 hover:border-indigo-300 transition"><div class="flex flex-col sm:flex-row justify-between sm:items-center gap-2 border-b pb-2"><div><span class="inline-block px-2.5 py-0.5 rounded text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200 mb-1">স্মারক: ${n.ref || '-'}</span><h4 class="font-bold text-slate-800 text-sm">${n.title}</h4></div><span class="text-xs text-slate-400 font-semibold"><i class="fa-regular fa-calendar mr-1"></i>${n.date}</span></div><p class="text-xs text-slate-600 leading-relaxed line-clamp-3">${n.content}</p><div class="flex justify-between items-center pt-1"><span class="text-[11px] font-bold text-slate-500"><i class="fa-solid fa-signature mr-1"></i>${n.signatory}</span><button onclick="viewNoticeOnLetterhead('${n.id}')" class="px-3.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-xl text-xs font-bold border border-indigo-200 flex items-center gap-1.5 cursor-pointer"><i class="fa-solid fa-file-lines"></i> প্যাডে দেখুন ও প্রিন্ট করুন</button></div></div>`; }); }
 
