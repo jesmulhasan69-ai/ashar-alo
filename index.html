@@ -1164,6 +1164,8 @@
         if (!m) { showLoginError("Gmail লগইন সম্পন্ন হয়নি। আবার চেষ্টা করুন।"); return; }
         var payload = decodeJwtResponse(decodeURIComponent(m[1]));
         var email = (payload.email || "").toLowerCase();
+        // Notun Gmail login — Firebase-er ager chesta muche daw, jate ekbar notun kore chesta hoy
+        try { fbSsDel("fb_redirect_started"); fbSsDel("fb_auth_failed"); } catch (e) {}
         if (loginWithEmail(email)) return;
         // Member list Google Sheet theke aste deri hote pare, tai 2.5 sec pore abar ekbar check
         setTimeout(function() {
@@ -1205,7 +1207,7 @@
       appId: "1:1055875129730:web:19c256ab0678a4be23ef9b"
     };
     let fbApp = null, fbAuth = null, fbDb = null;
-    let fbSyncStarted = false, fbApplying = false, fbInitialSyncDone = false, fbDbErrorShown = false, fbSigningOut = false;
+    let fbSyncStarted = false, fbApplying = false, fbInitialSyncDone = false, fbDbErrorShown = false, fbSigningOut = false, fbRedirectCalled = false;
     let fbLoaded = { notices: false, bankAccounts: false, customCategories: false };
     try {
       if (typeof firebase !== "undefined") {
@@ -1264,29 +1266,42 @@
     }
     // Portal-e Gmail login-er pore Firebase-eo Google diye sign-in kora hoy (redirect),
     // karon nirapod rules-e porte hole Firebase login lage. Prothombar ekbar Google account chooser ashte pare.
+    // Firebase Auth sudhu http/https website-e chole — file:// ba content:// khule cholbe na
+    function fbAuthErrorText(e) {
+      if (e && e.code === "auth/operation-not-supported-in-this-environment") return "Firebase login sudhu website theke hobe (https://ashar-alo-2010.vercel.app). File ta sorasori phone-e khulle Firebase login hobe na — Vercel-e redeploy kore website theke khulo.";
+      return "Firebase login hoyni. Firebase console-e Authentication > Sign-in method-e Google on ache kina ar Authorized domains-e ashar-alo-2010.vercel.app ache kina dekho.\n(" + (e && e.message ? e.message : e) + ")";
+    }
     function fbEnsureSignIn() {
       if (!fbAuth || fbAuth.currentUser) return;
       if (!currentUser || fbSigningOut) return;
+      if (location.protocol !== "http:" && location.protocol !== "https:") return;
+      // Redirect ekbar shuru hole ei session-e ar redirect hobe na — chooser ekbar-e asbe,
+      // ar kokhono nije theke asbe na. Notun login hole flag muche jay (niche dekho).
       if (fbSsGet("fb_redirect_started")) return;
       if (fbSsGet("fb_auth_failed")) return;
+      if (fbRedirectCalled) return;
+      fbRedirectCalled = true;
+      fbSsSet("fb_redirect_started", "1");
       try {
-        fbSsSet("fb_redirect_started", "1");
-        fbAuth.signInWithRedirect(new firebase.auth.GoogleAuthProvider());
+        const _p = fbAuth.signInWithRedirect(new firebase.auth.GoogleAuthProvider());
+        if (_p && _p.catch) _p.catch(function(e) { fbSsDel("fb_redirect_started"); fbSsSet("fb_auth_failed", "1"); alert(fbAuthErrorText(e)); });
       } catch (e) {
         fbSsDel("fb_redirect_started"); fbSsSet("fb_auth_failed", "1");
-        alert("Firebase login hoyni. Firebase console-e Authentication > Sign-in method-e Google on ache kina ar Authorized domains-e ashar-alo-2010.vercel.app ache kina dekho.\n(" + (e && e.message ? e.message : e) + ")");
+        alert(fbAuthErrorText(e));
       }
     }
     function fbInitAuth() {
       if (!fbAuth) return;
+      if (location.protocol !== "http:" && location.protocol !== "https:") return;
       fbAuth.getRedirectResult().then(function() {
-        fbSsDel("fb_redirect_started");
+        // Flag ekhane muchbo na — Firebase user confirm hole tobei muchbe (niche),
+        // jate majhkhane abar redirect na hoy.
       }).catch(function(e) {
         fbSsDel("fb_redirect_started"); fbSsSet("fb_auth_failed", "1");
-        alert("Firebase login hoyni. Firebase console-e Authentication > Sign-in method-e Google on ache kina ar Authorized domains-e ashar-alo-2010.vercel.app ache kina dekho.\n(" + (e && e.message ? e.message : e) + ")");
+        alert(fbAuthErrorText(e));
       });
       fbAuth.onAuthStateChanged(function(user) {
-        if (user) { fbStartSync(); }
+        if (user) { fbSsDel("fb_redirect_started"); fbStartSync(); }
         else { fbEnsureSignIn(); }
       });
     }
@@ -1461,7 +1476,7 @@
       fbEnsureSignIn();
     }
 
-    function handleLogout() { try { if (fbAuth) { fbSigningOut = true; fbAuth.signOut(); } } catch(e){} try { localStorage.removeItem("somiti_active_session"); } catch(e){} try { sessionStorage.removeItem("somiti_active_session"); } catch(e){} location.reload(); }
+    function handleLogout() { try { if (fbAuth) { fbSigningOut = true; fbAuth.signOut(); } } catch(e){} try { localStorage.removeItem("somiti_active_session"); } catch(e){} try { sessionStorage.removeItem("somiti_active_session"); } catch(e){} try { fbSsDel("fb_redirect_started"); fbSsDel("fb_auth_failed"); } catch(e){} location.reload(); }
     function toggleSideMenu() { document.getElementById("side-menu-drawer").classList.toggle("hidden"); }
     function menuNavigate(view) { toggleSideMenu(); switchView(view); }
 
