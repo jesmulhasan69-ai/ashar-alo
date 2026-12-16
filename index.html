@@ -1139,7 +1139,7 @@
         const payload = decodeJwtResponse(response.credential);
         const email = (payload.email || "").toLowerCase();
         if (!loginWithEmail(email)) {
-          showLoginError("এই জিমেইলটি সিস্টেমে নিবন্ধিত নেই! (" + email + ")");
+          showLoginError("আপনার এই জিমেইলটি নিবন্ধিত নয়। অথবা আপনি আশার আলো সমবায় সমিতির সদস্য নন। দয়া করে অ্যাডমিনের সাথে যোগাযোগ করুন। (" + email + ")");
         }
       } catch (error) {
         alert("লগইন করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।");
@@ -1183,7 +1183,7 @@
         if (loginWithEmail(email)) return;
         // Member list Google Sheet theke aste deri hote pare, tai 2.5 sec pore abar ekbar check
         setTimeout(function() {
-          if (!loginWithEmail(email)) showLoginError("এই জিমেইলটি সিস্টেমে নিবন্ধিত নেই! (" + email + ")");
+          if (!loginWithEmail(email)) showLoginError("আপনার এই জিমেইলটি নিবন্ধিত নয়। অথবা আপনি আশার আলো সমবায় সমিতির সদস্য নন। দয়া করে অ্যাডমিনের সাথে যোগাযোগ করুন। (" + email + ")");
         }, 2500);
       } catch (error) {
         showLoginError("লগইন করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।");
