@@ -1076,6 +1076,7 @@
     };
 
     let currentUser = null;
+    let cachedLoginDirectory = [];
     let lastLocalWriteAt = 0;
     function markLocalWrite() { lastLocalWriteAt = Date.now(); }
     let pieChart = null, barChart = null;
@@ -1112,23 +1113,46 @@
 
     // Gmail diye login - ek jayga theke email check (GSI popup + redirect - 2 tar jonnoi)
     function loginWithEmail(email) {
-      email = (email || "").toLowerCase();
+      email = (email || "").trim().toLowerCase();
       if (!email) return false;
       if (ADMIN_EMAILS.map(e => e.toLowerCase()).includes(email)) {
          currentUser = { id: "ADMIN", name: "সুপার অ্যাডমিন", role: "ADMIN", email: email };
          loginSuccess(); return true;
       }
-      const dir = (state.directors || []).find(d => d.email && d.email.toLowerCase() === email);
+      const dir = (state.directors || []).find(d => d.email && String(d.email).trim().toLowerCase() === email);
       if (dir) {
          currentUser = { id: dir.id, name: dir.name, role: "DIRECTOR", email: email };
          loginSuccess(); return true;
       }
-      const mem = (state.members || []).find(m => m.email && m.email.toLowerCase() === email);
+      const mem = (state.members || []).find(m => m.email && String(m.email).trim().toLowerCase() === email);
       if (mem) {
          currentUser = { id: mem.id, name: mem.name, role: "MEMBER", email: email };
          loginSuccess(); return true;
       }
+      const cached = (cachedLoginDirectory || []).find(x => x.email && String(x.email).trim().toLowerCase() === email);
+      if (cached) {
+         currentUser = { id: cached.id, name: cached.name, role: cached.role, email: email };
+         loginSuccess(); return true;
+      }
       return false;
+    }
+    let pendingLoginTimer = null;
+    function tryLoginWithEmail(email) {
+      email = (email || "").trim().toLowerCase();
+      if (loginWithEmail(email)) return;
+      // Member/director list Sheet theke aste deri hote pare — data na asa porjonto opekkha
+      showLoginError("তথ্য লোড হচ্ছে, একটু অপেক্ষা করুন...");
+      syncFromGoogleSheet();
+      let tries = 0;
+      clearInterval(pendingLoginTimer);
+      pendingLoginTimer = setInterval(function() {
+        tries++;
+        if (loginWithEmail(email)) { clearInterval(pendingLoginTimer); return; }
+        if (tries >= 25) {
+          clearInterval(pendingLoginTimer);
+          showLoginError("আপনার এই জিমেইলটি নিবন্ধিত নয়। অথবা আপনি আশার আলো সমবায় সমিতির সদস্য নন। দয়া করে অ্যাডমিনের সাথে যোগাযোগ করুন। (" + email + ")");
+        }
+      }, 1000);
     }
     function showLoginError(msg) {
       const err = document.getElementById("login-error");
@@ -1138,9 +1162,7 @@
       try {
         const payload = decodeJwtResponse(response.credential);
         const email = (payload.email || "").toLowerCase();
-        if (!loginWithEmail(email)) {
-          showLoginError("আপনার এই জিমেইলটি নিবন্ধিত নয়। অথবা আপনি আশার আলো সমবায় সমিতির সদস্য নন। দয়া করে অ্যাডমিনের সাথে যোগাযোগ করুন। (" + email + ")");
-        }
+        tryLoginWithEmail(email);
       } catch (error) {
         alert("লগইন করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।");
       }
@@ -1180,11 +1202,7 @@
         var email = (payload.email || "").toLowerCase();
         // Notun Gmail login — Firebase-er ager chesta muche daw, jate ekbar notun kore chesta hoy
         try { fbSsDel("fb_redirect_started"); fbSsDel("fb_auth_failed"); fbSsDel("fb_pending_bank"); } catch (e) {}
-        if (loginWithEmail(email)) return;
-        // Member list Google Sheet theke aste deri hote pare, tai 2.5 sec pore abar ekbar check
-        setTimeout(function() {
-          if (!loginWithEmail(email)) showLoginError("আপনার এই জিমেইলটি নিবন্ধিত নয়। অথবা আপনি আশার আলো সমবায় সমিতির সদস্য নন। দয়া করে অ্যাডমিনের সাথে যোগাযোগ করুন। (" + email + ")");
-        }, 2500);
+        tryLoginWithEmail(email);
       } catch (error) {
         showLoginError("লগইন করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।");
       }
@@ -1193,7 +1211,7 @@
 
     // হিসাবের ডেটা (ক্যাশবুক, সদস্য, পরিচালক, বিনিয়োগ, মতামত) শুধু গুগল শিটে থাকে — লোকাল স্টোরেজে আর জমা হয় না।
     // ব্যাংক হিসাব, নোটিশ, নিজের যোগ করা খাত — Firebase Realtime Database-e sync হয় (সব ডিভাইসে দেখাবে); অফলাইনে দেখার জন্য লোকালেও থাকে।
-    function saveLocalSettings() { try { localStorage.setItem(LOCAL_SETTINGS_KEY, JSON.stringify({ bankAccounts: state.bankAccounts, notices: state.notices, customDropdownCategories: state.customDropdownCategories, visitorLog: state.visitorLog })); } catch(e){} fbPushToCloud(); }
+    function saveLocalSettings() { try { localStorage.setItem(LOCAL_SETTINGS_KEY, JSON.stringify({ bankAccounts: state.bankAccounts, notices: state.notices, customDropdownCategories: state.customDropdownCategories, visitorLog: state.visitorLog, loginDirectory: cachedLoginDirectory })); } catch(e){} fbPushToCloud(); }
     function loadLocalSettings() {
       const data = localStorage.getItem(LOCAL_SETTINGS_KEY);
       if (data) {
@@ -1203,6 +1221,7 @@
           if (parsed.notices) state.notices = parsed.notices;
           if (parsed.customDropdownCategories) state.customDropdownCategories = parsed.customDropdownCategories;
           if (parsed.visitorLog) state.visitorLog = parsed.visitorLog;
+          if (Array.isArray(parsed.loginDirectory)) cachedLoginDirectory = parsed.loginDirectory;
         } catch(e){}
       }
     }
@@ -1443,7 +1462,7 @@
           return {
             id: dId, name: String(d.name || d["পূর্ণ নাম (Full_Name)"] || ""), designation: String(d.designation || d["পদবী / বিবরণ (Designation)"] || "পরিচালক (Director)"),
             mobile: String(d.mobile || d["মোবাইল (Mobile_No)"] || ""), nid: String(d.nid || d["জাতীয় পরিচয়পত্র (NID)"] || ""),
-            email: String(d.email || d["জিমেেইল"] || (localDir ? localDir.email : "") || ""),
+            email: String(d.email || d["জিমেেইল"] || (localDir ? localDir.email : "") || "").trim(),
             shareCapital: hasCbShare ? Math.max(0, cbShare) : fallback, joiningDate: normDate(d.joiningDate || d["যোগদানের তারিখ"] || "2010-01-01"),
             photoUrl: (localDir && localDir.photoUrl) ? localDir.photoUrl : (d.photoUrl || "")
           };
@@ -1459,7 +1478,7 @@
           const fallback = Number(m.totalSavings || m["মোট সঞ্চয় জমা (৳)"]) || 0;
           return {
             id: mId, name: String(m.name || m["পূর্ণ নাম (Full_Name)"] || ""), mobile: String(m.mobile || m["মোবাইল (Mobile_No)"] || ""),
-            nid: String(m.nid || m["জাতীয় পরিচয়পত্র (NID)"] || ""), email: String(m.email || m["জিমেেইল"] || (localMem ? localMem.email : "") || ""),
+            nid: String(m.nid || m["জাতীয় পরিচয়পত্র (NID)"] || ""), email: String(m.email || m["জিমেেইল"] || (localMem ? localMem.email : "") || "").trim(),
             monthlySavings: 1000, totalSavings: hasCbSavings ? Math.max(0, cbSavings) : fallback,
             joiningDate: normDate(m.joiningDate || m["যোগদানের তারিখ"] || "2026-01-01"), photoUrl: (localMem && localMem.photoUrl) ? localMem.photoUrl : (m.photoUrl || "")
           };
@@ -1503,6 +1522,9 @@
         });
       }
 
+      cachedLoginDirectory = []
+        .concat((state.directors || []).filter(d => d.email).map(d => ({ id: d.id, name: d.name, email: String(d.email).trim().toLowerCase(), role: "DIRECTOR" })))
+        .concat((state.members || []).filter(m => m.email).map(m => ({ id: m.id, name: m.name, email: String(m.email).trim().toLowerCase(), role: "MEMBER" })));
       recalculateBalances(); saveLocalSettings(); renderAll(); openPendingIdCard();
     }
 
