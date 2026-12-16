@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#1e1b4b" />
   <title>আশার আলো সমবায় সমিতি লিমিটেড | ডিজিটাল পোর্টাল</title>
   
   <!-- Tailwind CSS CDN -->
@@ -109,6 +110,7 @@
         </div>
 
         <div class="flex items-center gap-1.5 shrink-0">
+          <span id="sync-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse inline-block shrink-0" title="সিঙ্ক হচ্ছে..."></span>
           <button type="button" onclick="manualSync()" class="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-xl shadow flex items-center gap-1 cursor-pointer" title="শিটের সাথে তাৎক্ষণিক সিঙ্ক">
             <i class="fa-solid fa-rotate"></i>
             <span class="hidden sm:inline">সিঙ্ক</span>
@@ -1074,6 +1076,8 @@
     };
 
     let currentUser = null;
+    let lastLocalWriteAt = 0;
+    function markLocalWrite() { lastLocalWriteAt = Date.now(); }
     let pieChart = null, barChart = null;
     let calcExpression = "0";
 
@@ -1084,6 +1088,16 @@
       recalculateBalances();
       renderAll();
       syncFromGoogleSheet();
+      // Report/balance jate bortoman obostha onujai sathe sathe bodle jay:
+      // proti minute-e nijei Sheet sync hobe, sync button chapte hobe na.
+      setInterval(function() {
+        if (document.hidden) return;
+        if (Date.now() - lastLocalWriteAt < 20000) return;
+        syncFromGoogleSheet();
+      }, 60000);
+      document.addEventListener("visibilitychange", function() {
+        if (!document.hidden && Date.now() - lastLocalWriteAt >= 20000) syncFromGoogleSheet();
+      });
     });
 
     // --- GOOGLE SIGN-IN LOGIC ---
@@ -1165,7 +1179,7 @@
         var payload = decodeJwtResponse(decodeURIComponent(m[1]));
         var email = (payload.email || "").toLowerCase();
         // Notun Gmail login — Firebase-er ager chesta muche daw, jate ekbar notun kore chesta hoy
-        try { fbSsDel("fb_redirect_started"); fbSsDel("fb_auth_failed"); } catch (e) {}
+        try { fbSsDel("fb_redirect_started"); fbSsDel("fb_auth_failed"); fbSsDel("fb_pending_bank"); } catch (e) {}
         if (loginWithEmail(email)) return;
         // Member list Google Sheet theke aste deri hote pare, tai 2.5 sec pore abar ekbar check
         setTimeout(function() {
@@ -1226,21 +1240,25 @@
     // jate purono local data diye notun cloud data muche na jay.
     function fbPushToCloud() {
       if (!fbDb || !fbAuth || !fbAuth.currentUser || fbApplying || !fbInitialSyncDone) return;
-      if (!fbIsAdminEmail(fbAuth.currentUser.email)) return; // rules: likhte parbe shudhu 2 admin
+      // Portal-e admin login thaklei push hobe, jate member-er device-er purono data cloud-e na othe
+      if (!currentUser || !fbIsAdminEmail(currentUser.email)) return;
       try {
         fbDb.ref("ashar_alo/notices").set(state.notices || []);
-        fbDb.ref("ashar_alo/bankAccounts").set(state.bankAccounts || []);
         fbDb.ref("ashar_alo/customCategories").set(state.customDropdownCategories || {});
+        // Bank hisab sudhu Firebase admin login-ei bodlabe (safe rakhar jonno)
+        if (fbIsAdminEmail(fbAuth.currentUser.email)) fbDb.ref("ashar_alo/bankAccounts").set(state.bankAccounts || []);
       } catch (e) { console.warn("Firebase-e save hoyni:", e); }
     }
     // Cloud-e oi jayga khali thakle ei device-er local data diye prothombar seed kora
     function fbSeedRef(key) {
       if (!fbDb || !fbAuth || !fbAuth.currentUser) return;
-      if (!fbIsAdminEmail(fbAuth.currentUser.email)) return;
       try {
-        if (key === "notices") fbDb.ref("ashar_alo/notices").set(state.notices || []);
-        else if (key === "bankAccounts") fbDb.ref("ashar_alo/bankAccounts").set(state.bankAccounts || []);
-        else if (key === "customCategories") fbDb.ref("ashar_alo/customCategories").set(state.customDropdownCategories || {});
+        if (key === "bankAccounts") {
+          if (fbIsAdminEmail(fbAuth.currentUser.email)) fbDb.ref("ashar_alo/bankAccounts").set(state.bankAccounts || []);
+        } else if (currentUser && fbIsAdminEmail(currentUser.email)) {
+          if (key === "notices") fbDb.ref("ashar_alo/notices").set(state.notices || []);
+          else if (key === "customCategories") fbDb.ref("ashar_alo/customCategories").set(state.customDropdownCategories || {});
+        }
       } catch (e) { console.warn("Firebase seed hoyni:", e); }
     }
     function fbApplyRef(key, snap, applyFn) {
@@ -1251,37 +1269,61 @@
         else { applyFn(val); saveLocalSettings(); renderAll(); }
       } finally { fbApplying = false; }
       fbLoaded[key] = true;
-      if (fbLoaded.notices && fbLoaded.bankAccounts && fbLoaded.customCategories) fbInitialSyncDone = true;
+      if (!fbInitialSyncDone && fbLoaded.notices && fbLoaded.bankAccounts && fbLoaded.customCategories) {
+        fbInitialSyncDone = true;
+        fbApplyPendingBank();
+      }
     }
     function fbStartSync() {
       if (!fbDb || !fbAuth || !fbAuth.currentUser || fbSyncStarted) return;
       fbSyncStarted = true;
       const onErr = function(err) {
         if (fbDbErrorShown) return; fbDbErrorShown = true;
-        alert("Firebase database-er sathe jogajog hocche na. Realtime Database banano hoyeche kina ar Data tab-er link ta thik ache kina dekho.\n(" + (err && err.message ? err.message : err) + ")");
+        console.warn("Firebase database-er sathe jogajog hocche na:", err);
       };
       fbDb.ref("ashar_alo/notices").on("value", function(snap) { fbApplyRef("notices", snap, function(v) { if (Array.isArray(v)) state.notices = v; }); }, onErr);
       fbDb.ref("ashar_alo/bankAccounts").on("value", function(snap) { fbApplyRef("bankAccounts", snap, function(v) { if (Array.isArray(v) && v.length > 0) state.bankAccounts = v; }); }, onErr);
       fbDb.ref("ashar_alo/customCategories").on("value", function(snap) { fbApplyRef("customCategories", snap, function(v) { if (v && typeof v === "object") { ["expense", "income", "member", "director"].forEach(function(g) { if (Array.isArray(v[g]) && v[g].length > 0) state.customDropdownCategories[g] = v[g]; }); } }); }, onErr);
     }
-    // Portal-e Gmail login-er pore Firebase-eo Google diye sign-in kora hoy (redirect),
-    // karon nirapod rules-e porte hole Firebase login lage. Prothombar ekbar Google account chooser ashte pare.
+    // Firebase login hide — page khullei pechone anonymous login hoye auto sync shuru hoy,
+    // kono account chooser asbe na. Sudhu bank hisab jog/delete korle, bank hisab safe rakhar
+    // jonno ekbar Google account select korte hote pare (fbEnsureAdminForBank).
     // Firebase Auth sudhu http/https website-e chole — file:// ba content:// khule cholbe na
     function fbAuthErrorText(e) {
       if (e && e.code === "auth/operation-not-supported-in-this-environment") return "Firebase login sudhu website theke hobe (https://ashar-alo-2010.vercel.app). File ta sorasori phone-e khulle Firebase login hobe na — Vercel-e redeploy kore website theke khulo.";
       return "Firebase login hoyni. Firebase console-e Authentication > Sign-in method-e Google on ache kina ar Authorized domains-e ashar-alo-2010.vercel.app ache kina dekho.\n(" + (e && e.message ? e.message : e) + ")";
     }
     function fbEnsureSignIn() {
-      if (!fbAuth || fbAuth.currentUser) return;
-      if (!currentUser || fbSigningOut) return;
+      // Hide login: anonymous sign-in, kono UI nai, chooser asbe na
+      if (!fbAuth || fbAuth.currentUser || fbSigningOut) return;
       if (location.protocol !== "http:" && location.protocol !== "https:") return;
-      // Redirect ekbar shuru hole ei session-e ar redirect hobe na — chooser ekbar-e asbe,
-      // ar kokhono nije theke asbe na. Notun login hole flag muche jay (niche dekho).
-      if (fbSsGet("fb_redirect_started")) return;
-      if (fbSsGet("fb_auth_failed")) return;
-      if (fbRedirectCalled) return;
+      if (fbSsGet("fb_redirect_started")) return; // bank hisab-er admin login cholche, majhe anonymous dhukbe na
+      try {
+        const _p = fbAuth.signInAnonymously();
+        if (_p && _p.catch) _p.catch(function(e) { console.warn("Firebase auto login hoyni:", e); });
+      } catch (e) { console.warn("Firebase auto login hoyni:", e); }
+    }
+    // Bank hisab jog/delete-er list mone rakha thake; admin login + prothom sync shesh hole cloud-e jay
+    function fbApplyPendingBank() {
+      const pend = fbSsGet("fb_pending_bank");
+      if (!pend || !fbInitialSyncDone) return;
+      if (!fbAuth || !fbAuth.currentUser || !fbIsAdminEmail(fbAuth.currentUser.email)) return;
+      if (!currentUser || !fbIsAdminEmail(currentUser.email)) return;
+      try { const arr = JSON.parse(pend); if (Array.isArray(arr)) state.bankAccounts = arr; } catch (e) {}
+      fbSsDel("fb_pending_bank");
+      saveLocalSettings(); renderAll();
+    }
+    // Bank hisab jog/delete-er somoy: Firebase-e admin login na thakle ekbar redirect login.
+    // Ek session-e ekbar-e chesta hobe, bar bar chooser asbe na.
+    function fbEnsureAdminForBank() {
+      if (!fbAuth || fbSigningOut) return;
+      if (location.protocol !== "http:" && location.protocol !== "https:") return;
+      try { fbSsSet("fb_pending_bank", JSON.stringify(state.bankAccounts || [])); } catch (e) {}
+      if (fbAuth.currentUser && fbIsAdminEmail(fbAuth.currentUser.email)) { fbApplyPendingBank(); return; }
+      if (fbSsGet("fb_redirect_started") || fbSsGet("fb_auth_failed") || fbRedirectCalled) return;
       fbRedirectCalled = true;
       fbSsSet("fb_redirect_started", "1");
+      alert("ব্যাংক হিসাব সব ডিভাইসে sync করার জন্য একবার Google account select করুন। এরপর আর আসবে না।");
       try {
         const _p = fbAuth.signInWithRedirect(new firebase.auth.GoogleAuthProvider());
         if (_p && _p.catch) _p.catch(function(e) { fbSsDel("fb_redirect_started"); fbSsSet("fb_auth_failed", "1"); alert(fbAuthErrorText(e)); });
@@ -1294,19 +1336,24 @@
       if (!fbAuth) return;
       if (location.protocol !== "http:" && location.protocol !== "https:") return;
       fbAuth.getRedirectResult().then(function() {
-        // Flag ekhane muchbo na — Firebase user confirm hole tobei muchbe (niche),
-        // jate majhkhane abar redirect na hoy.
+        // Flag ekhane muchbo na — Firebase admin user confirm hole tobei muchbe (niche)
       }).catch(function(e) {
-        fbSsDel("fb_redirect_started"); fbSsSet("fb_auth_failed", "1");
-        alert(fbAuthErrorText(e));
+        const wasBankLogin = !!fbSsGet("fb_redirect_started");
+        fbSsDel("fb_redirect_started");
+        if (wasBankLogin) { fbSsSet("fb_auth_failed", "1"); alert(fbAuthErrorText(e)); }
+        else console.warn("Firebase redirect login hoyni:", e);
       });
       fbAuth.onAuthStateChanged(function(user) {
-        if (user) { fbSsDel("fb_redirect_started"); fbStartSync(); }
-        else { fbEnsureSignIn(); }
+        if (user) {
+          if (fbIsAdminEmail(user.email)) fbSsDel("fb_redirect_started");
+          fbStartSync();
+          fbApplyPendingBank();
+        } else { fbEnsureSignIn(); }
       });
     }
 
     function resetLocalStorageAndSync() {
+      if (!requireAdmin()) return;
       if (confirm("আপনি কি নিশ্চিতভাবে ব্রাউজার ক্যাশ ক্লিয়ার করে গুগল শিট থেকে ফ্রেশ ডাটা আনতে চান?")) {
         localStorage.removeItem(LOCAL_SETTINGS_KEY);
         state.cashbook = []; state.members = []; state.directors = []; state.investments = [];
@@ -1315,22 +1362,59 @@
       }
     }
 
-    function manualSync() { syncFromGoogleSheet(); alert("গুগল শিটের সাথে ডেটা সিঙ্ক শুরু হয়েছে..."); }
+    // Ajker tarikh local time-e (UTC hole rat 12ta-6tay ager din dekhay)
+    function normDate(v) {
+      v = String(v || "").trim(); if (!v) return v;
+      if (/^\d{4}-\d{2}-\d{2}/.test(v)) return v.slice(0, 10);
+      const d = new Date(v);
+      if (!isNaN(d)) { const p2 = n => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); }
+      return v;
+    }
+    function todayLocal() { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, '0') + "-" + String(d.getDate()).padStart(2, '0'); }
+    // Voucher number kokhono duplicate hobe na — delete korleo ager number ar asbe na
+    function nextVoucherCount() {
+      let max = (state.cashbook || []).length;
+      (state.cashbook || []).forEach(c => {
+        const v = String(c.voucherNo || "");
+        const m = v.match(/^V-(?:PRF-)?\d{4}-(\d+)/) || v.match(/^TR-(?:OUT|IN)-(\d+)/);
+        if (m) max = Math.max(max, parseInt(m[1], 10) || 0);
+      });
+      return max + 1;
+    }
+    // Sodosso/porichalok/biniyog ID kokhono duplicate hobe na (delete korleo purono ID ar asbe na)
+    function nextAutoId(prefix, list, pad) {
+      let max = (list || []).length;
+      (list || []).forEach(x => { const m = String(x.id || "").match(/(\d+)$/); if (m) max = Math.max(max, parseInt(m[1], 10) || 0); });
+      return prefix + (max + 1).toString().padStart(pad, '0');
+    }
+    function isAdminUser() { return !!(currentUser && currentUser.role === "ADMIN"); }
+    function requireAdmin() { if (isAdminUser()) return true; alert("শুধু অ্যাডমিন এই কাজটি করতে পারবেন।"); return false; }
+    // Munafa bonton-er somonoy voucher: nagad taka na, tai cash/bank/report-e dhora hobe na
+    function isAdjustmentEntry(c) { return ((c && c.method) || "").includes("সমন্বয়"); }
+    function setSyncDot(s) {
+      const el = document.getElementById("sync-dot"); if (!el) return;
+      el.className = "w-2.5 h-2.5 rounded-full inline-block shrink-0 " + (s === "ok" ? "bg-emerald-400" : s === "err" ? "bg-rose-500" : "bg-amber-400 animate-pulse");
+      el.title = s === "ok" ? "সিঙ্ক হয়েছে" : s === "err" ? "সিঙ্ক হয়নি — ইন্টারনেট চেক করে সিঙ্ক বাটন চাপুন" : "সিঙ্ক হচ্ছে...";
+    }
+    function manualSync() { syncFromGoogleSheet(true); }
     function formatBDT(val) { return '৳ ' + Number(val || 0).toLocaleString('bn-BD'); }
     function openModal(id) { const el = document.getElementById(id); if (el) { el.classList.remove("hidden"); el.style.display = "flex"; } }
     function closeModal(id) { const el = document.getElementById(id); if (el) { el.classList.add("hidden"); el.style.display = "none"; } }
 
-    function syncFromGoogleSheet() {
+    function syncFromGoogleSheet(manual) {
       if (!API_URL || API_URL.includes("your-script-id")) return;
+      setSyncDot("syncing");
       const callbackName = 'cb_sync_' + Math.round(100000 * Math.random());
       window[callbackName] = function(resp) {
         try { delete window[callbackName]; const oldScript = document.getElementById(callbackName); if (oldScript && oldScript.parentNode) oldScript.parentNode.removeChild(oldScript); } catch(e) {}
-        if (resp && resp.success && resp.data) applySyncedData(resp.data);
+        if (resp && resp.success && resp.data) { applySyncedData(resp.data); setSyncDot("ok"); }
+        else { setSyncDot("err"); if (manual) alert("গুগল শিটের সাথে সংযোগ পাওয়া যায়নি। ইন্টারনেট চেক করে আবার সিঙ্ক বাটন চাপুন।"); }
       };
       const script = document.createElement('script'); script.id = callbackName;
-      script.onerror = function() { try { delete window[callbackName]; } catch(e){} alert("গুগল শিটের সাথে সংযোগ পাওয়া যায়নি। ইন্টারনেট চেক করে উপরের সবুজ Sync বাটন চাপ দিয়ে আবার চেষ্টা করুন।"); };
+      script.onerror = function() { try { delete window[callbackName]; } catch(e){} setSyncDot("err"); if (manual) alert("গুগল শিটের সাথে সংযোগ পাওয়া যায়নি। ইন্টারনেট চেক করে আবার সিঙ্ক বাটন চাপুন।"); };
       script.src = `${API_URL}?type=all&callback=${callbackName}&_t=${Date.now()}`;
       document.head.appendChild(script);
+      setTimeout(function() { if (window[callbackName]) { try { delete window[callbackName]; } catch(e){} setSyncDot("err"); } }, 20000);
     }
 
     function applySyncedData(data) {
@@ -1338,51 +1422,53 @@
 
       if (data.cashbook && data.cashbook.length > 0) {
         state.cashbook = data.cashbook.map(c => ({
-          date: c.date || c["তারিখ (Date)"] || "", voucherNo: c.voucherNo || c["ভাউচার নং (Voucher_No)"] || "",
-          personId: c.personId || c["সদস্য আইডি (Member_ID)"] || "", personName: c.personName || c["সদস্যের নাম (Auto-Lookup)"] || "",
-          transType: c.transType || c["লেনদেনের ধরণ"] || "Cash In", category: c.category || c["হিসাবের খাত (Account_Head)"] || "",
-          particulars: c.particulars || c["বিবরণ / সূত্র (Narration)"] || "",
+          date: String(c.date || c["তারিখ (Date)"] || ""), voucherNo: String(c.voucherNo || c["ভাউচার নং (Voucher_No)"] || ""),
+          personId: String(c.personId || c["সদস্য আইডি (Member_ID)"] || ""), personName: String(c.personName || c["সদস্যের নাম (Auto-Lookup)"] || ""),
+          transType: String(c.transType || c["লেনদেনের ধরণ"] || "Cash In"), category: String(c.category || c["হিসাবের খাত (Account_Head)"] || "").replace(/মুনা\S*/g, "মুনাফা"),
+          particulars: String(c.particulars || c["বিবরণ / সূত্র (Narration)"] || ""),
           cashIn: Number(c.cashIn || c["জমা / প্রাপ্তি (Receipt ৳)"]) || 0, cashOut: Number(c.cashOut || c["খরচ / প্রদান (Payment ৳)"]) || 0,
-          balance: Number(c.balance || c["চলমান জের (Balance ৳)"]) || 0, method: c.method || c["পেমেন্ট মেথড"] || "নগদ (Cash)"
+          balance: Number(c.balance || c["চলমান জের (Balance ৳)"]) || 0, method: String(c.method || c["পেমেন্ট মেথড"] || "নগদ (Cash)")
         }));
       }
 
+      (state.cashbook || []).forEach(c => { c.date = normDate(c.date); });
+
       if (data.directors && data.directors.length > 0) {
         state.directors = data.directors.map(d => {
-          const dId = (d.id || d["সদস্য আইডি (Member_ID)"] || "").trim();
+          const dId = String(d.id || d["সদস্য আইডি (Member_ID)"] || "").trim();
           let cbShare = 0; let hasCbShare = false;
           (state.cashbook || []).forEach(c => { if (c.personId && c.personId.trim() === dId && c.category.includes("শেয়ার")) { hasCbShare = true; cbShare += ((c.cashIn || 0) - (c.cashOut || 0)); } });
           const localDir = (state.directors || []).find(x => x.id === dId);
           const fallback = Number(d.shareCapital || d.totalSavings || d["মোট সঞ্চয় জমা (৳)"]) || 0;
           return {
-            id: dId, name: d.name || d["পূর্ণ নাম (Full_Name)"] || "", designation: d.designation || d["পদবী / বিবরণ (Designation)"] || "পরিচালক (Director)",
-            mobile: d.mobile || d["মোবাইল (Mobile_No)"] || "", nid: d.nid || d["জাতীয় পরিচয়পত্র (NID)"] || "",
-            email: d.email || d["জিমেেইল"] || (localDir ? localDir.email : ""),
-            shareCapital: hasCbShare ? Math.max(0, cbShare) : fallback, joiningDate: d.joiningDate || d["যোগদানের তারিখ"] || "2010-01-01",
+            id: dId, name: String(d.name || d["পূর্ণ নাম (Full_Name)"] || ""), designation: String(d.designation || d["পদবী / বিবরণ (Designation)"] || "পরিচালক (Director)"),
+            mobile: String(d.mobile || d["মোবাইল (Mobile_No)"] || ""), nid: String(d.nid || d["জাতীয় পরিচয়পত্র (NID)"] || ""),
+            email: String(d.email || d["জিমেেইল"] || (localDir ? localDir.email : "") || ""),
+            shareCapital: hasCbShare ? Math.max(0, cbShare) : fallback, joiningDate: normDate(d.joiningDate || d["যোগদানের তারিখ"] || "2010-01-01"),
             photoUrl: (localDir && localDir.photoUrl) ? localDir.photoUrl : (d.photoUrl || "")
           };
-        });
+        }).filter(x => x.id || x.name);
       }
 
       if (data.members && data.members.length > 0) {
         state.members = data.members.map(m => {
-          const mId = (m.id || m["সদস্য আইডি (Member_ID)"] || "").trim();
+          const mId = String(m.id || m["সদস্য আইডি (Member_ID)"] || "").trim();
           let cbSavings = 0; let hasCbSavings = false;
           (state.cashbook || []).forEach(c => { if (c.personId && c.personId.trim() === mId && c.category.includes("সঞ্চয়")) { hasCbSavings = true; cbSavings += ((c.cashIn || 0) - (c.cashOut || 0)); } });
           const localMem = (state.members || []).find(x => x.id === mId);
           const fallback = Number(m.totalSavings || m["মোট সঞ্চয় জমা (৳)"]) || 0;
           return {
-            id: mId, name: m.name || m["পূর্ণ নাম (Full_Name)"] || "", mobile: m.mobile || m["মোবাইল (Mobile_No)"] || "",
-            nid: m.nid || m["জাতীয় পরিচয়পত্র (NID)"] || "", email: m.email || m["জিমেেইল"] || (localMem ? localMem.email : ""),
+            id: mId, name: String(m.name || m["পূর্ণ নাম (Full_Name)"] || ""), mobile: String(m.mobile || m["মোবাইল (Mobile_No)"] || ""),
+            nid: String(m.nid || m["জাতীয় পরিচয়পত্র (NID)"] || ""), email: String(m.email || m["জিমেেইল"] || (localMem ? localMem.email : "") || ""),
             monthlySavings: 1000, totalSavings: hasCbSavings ? Math.max(0, cbSavings) : fallback,
-            joiningDate: m.joiningDate || m["যোগদানের তারিখ"] || "2026-01-01", photoUrl: (localMem && localMem.photoUrl) ? localMem.photoUrl : (m.photoUrl || "")
+            joiningDate: normDate(m.joiningDate || m["যোগদানের তারিখ"] || "2026-01-01"), photoUrl: (localMem && localMem.photoUrl) ? localMem.photoUrl : (m.photoUrl || "")
           };
-        });
+        }).filter(x => x.id || x.name);
       }
 
       if (data.investments && data.investments.length > 0) {
         state.investments = data.investments.map(inv => {
-          const invId = (inv.id || inv["InvId "] || "").trim();
+          const invId = String(inv.id || inv["InvId "] || "").trim();
           let cbAllocated = 0; let cbProfit = 0; let cbReturned = 0;
           (state.cashbook || []).forEach(c => {
             if (c.personId && c.personId.trim() === invId) {
@@ -1392,7 +1478,7 @@
             }
           });
           return {
-            id: invId, date: inv.date || inv["Date "] || "", sector: inv.sector || inv["Sector"] || "", org: inv.org || inv["Organization"] || "",
+            id: invId, date: normDate(inv.date || inv["Date "] || ""), sector: inv.sector || inv["Sector"] || "", org: inv.org || inv["Organization"] || "",
             amount: (cbAllocated > 0 || cbReturned > 0) ? Math.max(0, cbAllocated - cbReturned) : (Number(inv.amount || inv[" Amount "]) || 0), source: inv.source || inv["AccountType"] || "নগদ (Cash)",
             rate: Number(inv.rate || inv["ReturnRate"]) || 12, profitReceived: cbProfit > 0 ? cbProfit : (Number(inv.profitReceived || inv["TotalProfitReceived"]) || 0)
           };
@@ -1424,6 +1510,7 @@
       let cCash = 0; let bankTotals = {}; state.bankAccounts.forEach(b => bankTotals[b.name] = 0);
       let running = 0;
       (state.cashbook || []).forEach(c => {
+        if (isAdjustmentEntry(c)) { c.balance = running; return; }
         const inAmt = Number(c.cashIn) || 0; const outAmt = Number(c.cashOut) || 0; const net = inAmt - outAmt;
         running += net; c.balance = running;
         const m = (c.method || "").trim(); let matched = false;
@@ -1445,7 +1532,7 @@
       try { auth = localStorage.getItem("somiti_active_session"); } catch(e){}
       if (!auth) { try { auth = sessionStorage.getItem("somiti_active_session"); } catch(e){} }
       if (auth) {
-        try { currentUser = JSON.parse(auth); loginSuccess(); } catch(e) { document.getElementById("full-login-screen").classList.remove("hidden"); }
+        try { const _u = JSON.parse(auth); if (_u && _u.id && _u.email) { currentUser = _u; loginSuccess(); } else { document.getElementById("full-login-screen").classList.remove("hidden"); } } catch(e) { document.getElementById("full-login-screen").classList.remove("hidden"); }
       } else { document.getElementById("full-login-screen").classList.remove("hidden"); }
     }
 
@@ -1465,7 +1552,7 @@
       saveLocalSettings();
 
       const badge = document.getElementById("user-display-badge");
-      if (badge && currentUser) { badge.innerHTML = `<span>${currentUser.name}</span><span class="text-[9px] text-emerald-300 ml-1">(${currentUser.id})</span>`; }
+      if (badge && currentUser) { badge.innerHTML = `<span>${escHtml(currentUser.name)}</span><span class="text-[9px] text-emerald-300 ml-1">(${escHtml(currentUser.id)})</span>`; }
 
       const isAdmin = currentUser && currentUser.role === "ADMIN";
       ["menu-item-invoice", "btn-add-director", "btn-add-member", "btn-add-investment", "menu-item-settings"].forEach(id => {
@@ -1476,11 +1563,12 @@
       fbEnsureSignIn();
     }
 
-    function handleLogout() { try { if (fbAuth) { fbSigningOut = true; fbAuth.signOut(); } } catch(e){} try { localStorage.removeItem("somiti_active_session"); } catch(e){} try { sessionStorage.removeItem("somiti_active_session"); } catch(e){} try { fbSsDel("fb_redirect_started"); fbSsDel("fb_auth_failed"); } catch(e){} location.reload(); }
+    function handleLogout() { try { if (fbAuth) { fbSigningOut = true; fbAuth.signOut(); } } catch(e){} try { localStorage.removeItem("somiti_active_session"); } catch(e){} try { sessionStorage.removeItem("somiti_active_session"); } catch(e){} try { fbSsDel("fb_redirect_started"); fbSsDel("fb_auth_failed"); fbSsDel("fb_pending_bank"); } catch(e){} location.reload(); }
     function toggleSideMenu() { document.getElementById("side-menu-drawer").classList.toggle("hidden"); }
     function menuNavigate(view) { toggleSideMenu(); switchView(view); }
 
     function switchView(viewName) {
+      if (viewName === "settings" && !requireAdmin()) return;
       document.querySelectorAll('main > div').forEach(div => div.classList.add("hidden"));
       const t = document.getElementById("view-" + viewName);
       if (t) t.classList.remove("hidden");
@@ -1489,6 +1577,7 @@
       if (viewName === "notices") renderNotices();
       if (viewName === "bank-info") renderBankInfo();
       if (viewName === "feedback") renderFeedbacks();
+      if (viewName === "members" || viewName === "directors") generatePersonQRCodes();
     }
 
     function renderVisitorLog() {
@@ -1498,8 +1587,8 @@
       state.visitorLog.forEach(v => {
         box.innerHTML += `
           <div class="flex justify-between items-center bg-slate-50 p-2 border rounded-lg">
-            <div><b class="text-indigo-700">${v.name}</b> <span class="text-[10px] text-slate-500">(${v.id})</span></div>
-            <div class="text-[10px] font-mono text-slate-600">${v.date} - ${v.time}</div>
+            <div><b class="text-indigo-700">${escHtml(v.name)}</b> <span class="text-[10px] text-slate-500">(${escHtml(v.id)})</span></div>
+            <div class="text-[10px] font-mono text-slate-600">${escHtml(v.date)} - ${escHtml(v.time)}</div>
           </div>
         `;
       });
@@ -1519,7 +1608,7 @@
           const bal = state.bankBalances[b.name] || 0;
           cardsHtml += `
             <div class="bg-slate-50 p-3.5 rounded-xl border flex items-center justify-between">
-              <div><p class="text-[10px] font-bold text-slate-500 truncate max-w-[130px]">${b.name}</p><h4 class="text-sm font-bold text-blue-800 mt-0.5">${formatBDT(bal)}</h4></div>
+              <div><p class="text-[10px] font-bold text-slate-500 truncate max-w-[130px]">${escHtml(b.name)}</p><h4 class="text-sm font-bold text-blue-800 mt-0.5">${formatBDT(bal)}</h4></div>
             </div>
           `;
         });
@@ -1541,6 +1630,7 @@
 
       let actualExpense = 0, totalProfit = 0, totalRefund = 0;
       (state.cashbook || []).forEach(c => {
+        if (isAdjustmentEntry(c)) return;
         const outAmt = Number(c.cashOut) || 0; const inAmt = Number(c.cashIn) || 0; const cat = c.category || "";
         if (outAmt > 0 && !cat.includes("বিনিয়োগ") && !cat.includes("স্থানান্তর") && !cat.includes("ফেরত")) actualExpense += outAmt;
         if (inAmt > 0 && (cat.includes("মুনাফা") || cat.includes("লাভ") || cat.includes("ফি") || cat.includes("বিক্রি"))) totalProfit += inAmt;
@@ -1554,7 +1644,9 @@
       const dcCard = document.getElementById("stat-dir-total-card"); if (dcCard) dcCard.innerText = formatBDT(totalDirectorCap);
       const mcCard = document.getElementById("stat-mem-total-card"); if (mcCard) mcCard.innerText = formatBDT(totalSavings);
 
-      renderDirectors(totalDirectorCap); renderMembers(state.members); renderCashbook(); renderExpenseLedger(); renderProfitLedger(); renderBankInfo(); renderFeedbacks(); renderInvestments(); renderCharts(totalDirectorCap, totalSavings); renderMonthlyReports(); renderNotices();
+      renderDirectors(totalDirectorCap);
+      const _msq = document.getElementById("member-search-input");
+      if (_msq && _msq.value.trim()) filterMembersList(); else renderMembers(state.members); renderCashbook(); renderExpenseLedger(); renderProfitLedger(); renderBankInfo(); renderFeedbacks(); renderInvestments(); renderCharts(totalDirectorCap, totalSavings); renderMonthlyReports(); renderNotices();
     }
 
     function renderDirectors(totalCap) {
@@ -1573,12 +1665,12 @@
                 <button type="button" onclick="deletePerson('${d.id}', true)" title="ডিলিট" class="w-6 h-6 rounded bg-slate-100 hover:bg-rose-100 text-rose-600 flex items-center justify-center text-[10px] cursor-pointer"><i class="fa-solid fa-trash-can"></i></button>
               </div>
             ` : ''}
-            <div class="flex items-center gap-3 cursor-pointer" onclick="openLedger('${d.id}', '${d.name}', ${d.shareCapital}, '${d.joiningDate}')">
-              <div class="w-12 h-12 rounded-xl bg-purple-50 border overflow-hidden shrink-0 flex items-center justify-center"><img src="${photoSrc}" class="w-full h-full object-cover" /></div>
-              <div class="flex-1 min-w-0 pr-12"><h4 class="font-bold text-slate-800 text-sm truncate">${d.name}</h4><span class="inline-block px-1.5 py-0.5 rounded text-[9px] font-semibold bg-purple-50 text-purple-700 border border-purple-200">${d.designation}</span></div>
+            <div class="flex items-center gap-3 cursor-pointer" onclick="openLedgerById('${d.id}', true)">
+              <div class="w-12 h-12 rounded-xl bg-purple-50 border overflow-hidden shrink-0 flex items-center justify-center"><img src="${escHtml(photoSrc)}" class="w-full h-full object-cover" /></div>
+              <div class="flex-1 min-w-0 pr-12"><h4 class="font-bold text-slate-800 text-sm truncate">${escHtml(d.name)}</h4><span class="inline-block px-1.5 py-0.5 rounded text-[9px] font-semibold bg-purple-50 text-purple-700 border border-purple-200">${escHtml(d.designation)}</span></div>
             </div>
             <div class="text-xs border-t pt-2 space-y-1">
-              <div class="flex justify-between text-slate-500"><span>আইডি: <b>${d.id}</b></span><span>ইমেইল: <b class="truncate max-w-[120px]">${d.email || '-'}</b></span></div>
+              <div class="flex justify-between text-slate-500"><span>আইডি: <b>${escHtml(d.id)}</b></span><span>ইমেইল: <b class="truncate max-w-[120px]">${escHtml(d.email || '-')}</b></span></div>
               <div class="flex justify-between items-center pt-1 border-t border-dashed"><span>শেয়ার মূলধন:</span><b class="text-emerald-700 font-mono">${formatBDT(d.shareCapital)}</b></div>
               <div class="flex justify-between items-center text-[10px] text-purple-700 font-bold bg-purple-50 px-2 py-0.5 rounded"><span>মূলধনের অনুপাত:</span><span>${sharePct}%</span></div>
               <div class="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden"><div class="bg-indigo-600 h-full" style="width: ${sharePct}%"></div></div>
@@ -1603,17 +1695,17 @@
         const photoSrc = m.photoUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(m.name)}&background=0d9488&color=fff`;
         tbody.innerHTML += `
           <tr class="hover:bg-teal-50/20">
-            <td class="p-3.5 flex items-center gap-2.5 cursor-pointer" onclick="openLedger('${m.id}', '${m.name}', ${m.totalSavings}, '${m.joiningDate}')">
-              <div class="w-9 h-9 rounded-xl bg-teal-50 border overflow-hidden shrink-0"><img src="${photoSrc}" class="w-full h-full object-cover" /></div>
-              <div><b class="text-slate-800">${m.name}</b><br><span class="text-slate-400 text-[10px] font-mono">${m.id}</span></div>
+            <td class="p-3.5 flex items-center gap-2.5 cursor-pointer" onclick="openLedgerById('${m.id}', false)">
+              <div class="w-9 h-9 rounded-xl bg-teal-50 border overflow-hidden shrink-0"><img src="${escHtml(photoSrc)}" class="w-full h-full object-cover" /></div>
+              <div><b class="text-slate-800">${escHtml(m.name)}</b><br><span class="text-slate-400 text-[10px] font-mono">${escHtml(m.id)}</span></div>
             </td>
-            <td class="p-3.5">${m.joiningDate || '-'}</td>
-            <td class="p-3.5 font-mono text-[11px]">${m.mobile || '-'}<br><span class="text-slate-400 text-[10px]">${m.email || '-'}</span></td>
+            <td class="p-3.5">${escHtml(m.joiningDate || '-')}</td>
+            <td class="p-3.5 font-mono text-[11px]">${escHtml(m.mobile || '-')}<br><span class="text-slate-400 text-[10px]">${escHtml(m.email || '-')}</span></td>
             <td class="p-3.5 text-right font-bold text-emerald-600 font-mono">${formatBDT(m.totalSavings)}</td>
             <td class="p-3.5 text-center"><div class="person-qr w-16 h-16 shrink-0 inline-block cursor-pointer" data-id="${m.id}" onclick="openIdCard('${m.id}', false)" title="QR স্ক্যান করুন"></div><br><button onclick="openIdCard('${m.id}', false)" class="mt-1 px-2 py-0.5 bg-indigo-600 text-white font-bold rounded-lg text-[10px] cursor-pointer">স্মার্ট কার্ড</button></td>
             <td class="p-3.5 text-center">
               <div class="inline-flex items-center gap-1.5">
-                <button onclick="openLedger('${m.id}', '${m.name}', ${m.totalSavings}, '${m.joiningDate}')" class="px-2.5 py-1 bg-indigo-50 text-indigo-700 font-bold rounded-lg text-[10px] cursor-pointer">পাসবুক</button>
+                <button onclick="openLedgerById('${m.id}', false)" class="px-2.5 py-1 bg-indigo-50 text-indigo-700 font-bold rounded-lg text-[10px] cursor-pointer">পাসবুক</button>
                 ${isAdmin ? `
                   <button type="button" onclick="openEditModal('${m.id}', false)" title="এডিট" class="p-1 text-slate-400 hover:text-indigo-600 text-xs cursor-pointer"><i class="fa-solid fa-pen"></i></button>
                   <button type="button" onclick="deletePerson('${m.id}', false)" title="ডিলিট" class="p-1 text-slate-400 hover:text-rose-600 text-xs cursor-pointer"><i class="fa-solid fa-trash-can"></i></button>
@@ -1633,14 +1725,18 @@
       document.getElementById("regIsEdit").value = "true"; document.getElementById("regAutoId").value = target.id;
       document.getElementById("regFullName").value = target.name || ""; document.getElementById("regMobile").value = target.mobile || "";
       document.getElementById("regNid").value = target.nid || ""; document.getElementById("regEmail").value = target.email || "";
-      document.getElementById("regJoiningDate").value = target.joiningDate || new Date().toISOString().split('T')[0];
+      document.getElementById("regJoiningDate").value = target.joiningDate || todayLocal();
       document.getElementById("btn-save-reg").innerText = "আপডেট করুন";
+      document.getElementById("regPhotoBase64").value = "";
+      const _pp = document.getElementById("regPhotoPreview"); const _ph = document.getElementById("regPhotoPlaceholder");
+      if (target.photoUrl) { _pp.src = target.photoUrl; _pp.classList.remove("hidden"); _ph.classList.add("hidden"); } else { _pp.classList.add("hidden"); _ph.classList.remove("hidden"); }
       if (isDirector) { document.getElementById("radio-reg-director").checked = true; toggleRegType("director"); document.getElementById("regDesignation").value = target.designation || "পরিচালক (Director)"; } 
       else { document.getElementById("radio-reg-member").checked = true; toggleRegType("member"); }
       openModal("registration-modal");
     }
 
     function deletePerson(personId, isDirector) {
+      if (!requireAdmin()) return; markLocalWrite();
       if (!confirm(`আপনি কি সত্যিই ${personId} ডিলিট করতে চান?`)) return;
       if (isDirector) state.directors = state.directors.filter(x => x.id !== personId); else state.members = state.members.filter(x => x.id !== personId);
       saveLocalSettings(); renderAll();
@@ -1661,11 +1757,11 @@
       state.cashbook.slice().reverse().forEach(c => {
         tbody.innerHTML += `
           <tr class="hover:bg-slate-50 transition">
-            <td class="p-3 font-semibold">${c.date}</td>
-            <td class="p-3 font-mono font-bold text-indigo-700">${c.voucherNo}</td>
-            <td class="p-3"><span class="px-2 py-0.5 rounded text-[10px] font-bold ${c.method.includes('Bank') || c.method.includes('ব্যাংক') ? 'bg-blue-50 text-blue-700' : 'bg-emerald-50 text-emerald-700'}">${c.method}</span></td>
-            <td class="p-3"><b>${c.personName || '-'}</b><br><span class="text-[10px] text-slate-400">${c.personId || ''}</span></td>
-            <td class="p-3 font-semibold">${c.category}</td>
+            <td class="p-3 font-semibold">${escHtml(c.date)}</td>
+            <td class="p-3 font-mono font-bold text-indigo-700">${escHtml(c.voucherNo)}</td>
+            <td class="p-3"><span class="px-2 py-0.5 rounded text-[10px] font-bold ${c.method.includes('Bank') || c.method.includes('ব্যাংক') ? 'bg-blue-50 text-blue-700' : 'bg-emerald-50 text-emerald-700'}">${escHtml(c.method)}</span></td>
+            <td class="p-3"><b>${escHtml(c.personName || '-')}</b><br><span class="text-[10px] text-slate-400">${escHtml(c.personId || '')}</span></td>
+            <td class="p-3 font-semibold">${escHtml(c.category)}</td>
             <td class="p-3 text-right font-bold text-emerald-600 font-mono">${c.cashIn ? formatBDT(c.cashIn) : '-'}</td>
             <td class="p-3 text-right font-bold text-rose-600 font-mono">${c.cashOut ? formatBDT(c.cashOut) : '-'}</td>
             <td class="p-3 text-right font-bold font-mono">${formatBDT(c.balance)}</td>
@@ -1683,14 +1779,14 @@
       });
     }
 
-    function isExpenseEntry(c) { const outAmt = Number(c.cashOut) || 0; const cat = c.category || ""; return outAmt > 0 && !cat.includes("বিনিয়োগ") && !cat.includes("স্থানান্তর") && !cat.includes("ফেরত"); }
-    function isProfitEntry(c) { const inAmt = Number(c.cashIn) || 0; const cat = c.category || ""; return inAmt > 0 && (cat.includes("মুনাফা") || cat.includes("লাভ") || cat.includes("ফি") || cat.includes("বিক্রি")); }
+    function isExpenseEntry(c) { if (isAdjustmentEntry(c)) return false; const outAmt = Number(c.cashOut) || 0; const cat = c.category || ""; return outAmt > 0 && !cat.includes("বিনিয়োগ") && !cat.includes("স্থানান্তর") && !cat.includes("ফেরত"); }
+    function isProfitEntry(c) { if (isAdjustmentEntry(c)) return false; const inAmt = Number(c.cashIn) || 0; const cat = c.category || ""; return inAmt > 0 && (cat.includes("মুনাফা") || cat.includes("লাভ") || cat.includes("ফি") || cat.includes("বিক্রি")); }
     function renderExpenseLedger() {
       const tbody = document.getElementById("expense-ledger-body"); if (!tbody) return; tbody.innerHTML = '';
       const rows = (state.cashbook || []).filter(isExpenseEntry).slice().sort((a, b) => (a.voucherNo || "").localeCompare(b.voucherNo || "", undefined, { numeric: true }) || (a.date || "").localeCompare(b.date || ""));
       let total = 0;
       if (rows.length === 0) { tbody.innerHTML = '<tr><td colspan="7" class="p-4 text-center text-slate-400">কোনো খরচের রেকর্ড নেই</td></tr>'; }
-      rows.forEach(c => { total += Number(c.cashOut) || 0; tbody.innerHTML += `<tr class="hover:bg-slate-50 transition"><td class="p-3 font-semibold">${c.date}</td><td class="p-3 font-mono font-bold text-indigo-700">${c.voucherNo}</td><td class="p-3"><b>${c.personName || '-'}</b><br><span class="text-[10px] text-slate-400">${c.personId || ''}</span></td><td class="p-3 font-semibold">${c.category}</td><td class="p-3">${c.method || ''}</td><td class="p-3 text-right font-bold text-rose-600 font-mono">${formatBDT(c.cashOut)}</td><td class="p-3 text-right font-bold font-mono">${formatBDT(total)}</td></tr>`; });
+      rows.forEach(c => { total += Number(c.cashOut) || 0; tbody.innerHTML += `<tr class="hover:bg-slate-50 transition"><td class="p-3 font-semibold">${escHtml(c.date)}</td><td class="p-3 font-mono font-bold text-indigo-700">${escHtml(c.voucherNo)}</td><td class="p-3"><b>${escHtml(c.personName || '-')}</b><br><span class="text-[10px] text-slate-400">${escHtml(c.personId || '')}</span></td><td class="p-3 font-semibold">${escHtml(c.category)}</td><td class="p-3">${escHtml(c.method || '')}</td><td class="p-3 text-right font-bold text-rose-600 font-mono">${formatBDT(c.cashOut)}</td><td class="p-3 text-right font-bold font-mono">${formatBDT(total)}</td></tr>`; });
       const t = document.getElementById("stat-expense-total-card"); if (t) t.innerText = formatBDT(total);
     }
     function renderProfitLedger() {
@@ -1698,7 +1794,7 @@
       const rows = (state.cashbook || []).filter(isProfitEntry).slice().sort((a, b) => (a.voucherNo || "").localeCompare(b.voucherNo || "", undefined, { numeric: true }) || (a.date || "").localeCompare(b.date || ""));
       let total = 0;
       if (rows.length === 0) { tbody.innerHTML = '<tr><td colspan="7" class="p-4 text-center text-slate-400">কোনো লাভের রেকর্ড নেই</td></tr>'; }
-      rows.forEach(c => { total += Number(c.cashIn) || 0; tbody.innerHTML += `<tr class="hover:bg-slate-50 transition"><td class="p-3 font-semibold">${c.date}</td><td class="p-3 font-mono font-bold text-indigo-700">${c.voucherNo}</td><td class="p-3"><b>${c.personName || '-'}</b><br><span class="text-[10px] text-slate-400">${c.personId || ''}</span></td><td class="p-3 font-semibold">${c.category}</td><td class="p-3">${c.method || ''}</td><td class="p-3 text-right font-bold text-emerald-600 font-mono">${formatBDT(c.cashIn)}</td><td class="p-3 text-right font-bold font-mono">${formatBDT(total)}</td></tr>`; });
+      rows.forEach(c => { total += Number(c.cashIn) || 0; tbody.innerHTML += `<tr class="hover:bg-slate-50 transition"><td class="p-3 font-semibold">${escHtml(c.date)}</td><td class="p-3 font-mono font-bold text-indigo-700">${escHtml(c.voucherNo)}</td><td class="p-3"><b>${escHtml(c.personName || '-')}</b><br><span class="text-[10px] text-slate-400">${escHtml(c.personId || '')}</span></td><td class="p-3 font-semibold">${escHtml(c.category)}</td><td class="p-3">${escHtml(c.method || '')}</td><td class="p-3 text-right font-bold text-emerald-600 font-mono">${formatBDT(c.cashIn)}</td><td class="p-3 text-right font-bold font-mono">${formatBDT(total)}</td></tr>`; });
       const t = document.getElementById("stat-profit-total-card"); if (t) t.innerText = formatBDT(total);
     }
     function renderBankInfo() {
@@ -1707,7 +1803,7 @@
       const tbody = document.getElementById("bank-info-body"); if (!tbody) return; tbody.innerHTML = '';
       const _isAdmin = currentUser && currentUser.role === "ADMIN";
       const _form = document.getElementById("bank-add-form"); if (_form) _form.classList.toggle("hidden", !_isAdmin);
-      (state.bankAccounts || []).forEach(b => { const bb = (state.bankBalances || {})[b.name] || 0; const _canDel = _isAdmin && (b.id || "").indexOf("bank_") === 0; tbody.innerHTML += `<tr class="hover:bg-slate-50 transition"><td class="p-3 font-bold">${b.name}</td><td class="p-3 font-mono font-bold text-indigo-700">${b.accNo || '-'}</td><td class="p-3">${b.branch || '-'}</td><td class="p-3 text-right font-bold font-mono">${formatBDT(bb)}</td><td class="p-3 text-center">${_canDel ? `<button type="button" onclick="deleteBankAccount('${b.id}')" title="ডিলিট" class="p-1 text-slate-400 hover:text-rose-600 text-xs cursor-pointer"><i class="fa-solid fa-trash-can"></i></button>` : '-'}</td></tr>`; });
+      (state.bankAccounts || []).forEach(b => { const bb = (state.bankBalances || {})[b.name] || 0; const _canDel = _isAdmin; tbody.innerHTML += `<tr class="hover:bg-slate-50 transition"><td class="p-3 font-bold">${b.name}</td><td class="p-3 font-mono font-bold text-indigo-700">${b.accNo || '-'}</td><td class="p-3">${b.branch || '-'}</td><td class="p-3 text-right font-bold font-mono">${formatBDT(bb)}</td><td class="p-3 text-center">${_canDel ? `<button type="button" onclick="deleteBankAccount('${b.id}')" title="ডিলিট" class="p-1 text-slate-400 hover:text-rose-600 text-xs cursor-pointer"><i class="fa-solid fa-trash-can"></i></button>` : '-'}</td></tr>`; });
     }
     function copyBankAccountNo() {
       const no = "0883201000063726";
@@ -1735,7 +1831,7 @@
       const type = document.getElementById("fb-type").value;
       const name = document.getElementById("fb-name").value.trim(); const msg = document.getElementById("fb-message").value.trim();
       if (!name || !msg) return;
-      const date = new Date().toISOString().split('T')[0];
+      const date = todayLocal();
       if (!state.feedbacks) state.feedbacks = [];
       state.feedbacks.push({ name: name, message: msg, date: date, type: type });
       saveLocalSettings(); renderFeedbacks();
@@ -1783,6 +1879,8 @@
     function personCardUrl(id) { return location.origin + location.pathname + "?id=" + encodeURIComponent(id); }
     function generatePersonQRCodes() {
       if (typeof QRCode === "undefined") return;
+      const _mv = document.getElementById("view-members"), _dv = document.getElementById("view-directors");
+      if (!((_mv && !_mv.classList.contains("hidden")) || (_dv && !_dv.classList.contains("hidden")))) return;
       document.querySelectorAll(".person-qr").forEach(el => {
         if (el.dataset.done) return;
         el.dataset.done = "1";
@@ -1836,7 +1934,7 @@
       }
     }
     function addBankAccount(e) {
-      e.preventDefault();
+      e.preventDefault(); if (!requireAdmin()) return;
       const name = document.getElementById("newBankName").value.trim();
       const accNo = document.getElementById("newBankAccNo").value.trim();
       const branch = document.getElementById("newBankBranch").value.trim();
@@ -1850,13 +1948,16 @@
       if (API_URL && !API_URL.includes("your-script-id")) { const qp = new URLSearchParams({ action: "save_bank_account", bankId: newBankId, bankName: name, accNo: accNo, branch: branch, holders: holders, _t: Date.now() }); const s = document.createElement('script'); s.src = `${API_URL}?${qp.toString()}`; document.body.appendChild(s); }
       ["newBankName", "newBankBranch", "newBankAccNo", "newBankHolders"].forEach(id => document.getElementById(id).value = "");
       alert("নতুন ব্যাংক হিসাব যোগ হয়েছে।");
+      fbEnsureAdminForBank();
     }
     function deleteBankAccount(id) {
+      if (!requireAdmin()) return;
       if (!confirm("এই ব্যাংক হিসাবটি মুছে ফেলতে চান?")) return;
       const delBank = (state.bankAccounts || []).find(b => b.id === id);
       state.bankAccounts = (state.bankAccounts || []).filter(b => b.id !== id);
       saveLocalSettings(); renderAll();
       if (delBank && API_URL && !API_URL.includes("your-script-id")) { const s = document.createElement('script'); s.src = `${API_URL}?action=delete_bank_account&bankId=${encodeURIComponent(id)}&accNo=${encodeURIComponent(delBank.accNo || "")}&_t=${Date.now()}`; document.body.appendChild(s); }
+      fbEnsureAdminForBank();
     }
     function renderInvestments() {
       const tbody = document.getElementById("investment-table-body");
@@ -1870,9 +1971,9 @@
       (state.investments || []).forEach(inv => {
         tbody.innerHTML += `
           <tr class="hover:bg-amber-50/20">
-            <td class="p-3.5 font-bold">${inv.id}<br><span class="text-slate-400 text-[10px]">${inv.date}</span></td>
-            <td class="p-3.5 font-semibold text-slate-700">${inv.sector}</td>
-            <td class="p-3.5 font-bold text-indigo-900">${inv.org}</td>
+            <td class="p-3.5 font-bold">${escHtml(inv.id)}<br><span class="text-slate-400 text-[10px]">${escHtml(inv.date)}</span></td>
+            <td class="p-3.5 font-semibold text-slate-700">${escHtml(inv.sector)}</td>
+            <td class="p-3.5 font-bold text-indigo-900">${escHtml(inv.org)}</td>
             <td class="p-3.5 text-right font-bold font-mono text-slate-800">${formatBDT(inv.amount)}<br><span class="text-[10px] font-bold ${Number(inv.amount) > 0 ? 'text-emerald-600' : 'text-slate-400'}">${Number(inv.amount) > 0 ? 'চলমান' : 'বন্ধ'}</span></td>
             <td class="p-3.5 text-center font-bold text-amber-600">${inv.rate}%</td>
             <td class="p-3.5 text-right font-bold text-emerald-600 font-mono">${formatBDT(inv.profitReceived)}</td>
@@ -1887,6 +1988,7 @@
     function printPassbookDirectly() {
       const content = document.getElementById("printable-ledger").innerHTML;
       const printWindow = window.open('', '', 'width=950,height=700');
+      if (!printWindow) { window.print(); return; }
       printWindow.document.write(`<html><head><title>পাসবুক লেজার প্রিন্ট - আশার আলো সমবায় সমিতি</title><style>body { font-family: 'Hind Siliguri', Arial, sans-serif; padding: 25px; color: #0f172a; margin: 0; } table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 12px; } th, td { border: 1px solid #94a3b8; padding: 7px 10px; text-align: left; } th { background-color: #1e1b4b; color: white; font-weight: bold; } .text-right { text-align: right; } .text-center { text-align: center; } .font-bold { font-weight: bold; }</style></head><body>${content}</body></html>`);
       printWindow.document.close(); printWindow.focus(); setTimeout(() => { printWindow.print(); printWindow.close(); }, 500);
     }
@@ -1902,6 +2004,7 @@
         document.getElementById("pl-report-subtitle").innerText = `${filterMonth} মাসের পরিচালন আয় ও ব্যয়ের হিসাব`;
         document.getElementById("bs-report-subtitle").innerText = "বর্তমান সমাপনী উদ্বৃত্তপত্র";
         (state.cashbook || []).forEach(c => {
+          if (isAdjustmentEntry(c)) return;
           if (c.date && c.date < filterMonth) {
             const net = (Number(c.cashIn) || 0) - (Number(c.cashOut) || 0); const m = (c.method || "").toLowerCase();
             if (m.includes("ব্যাংক") || m.includes("bank")) openBank += net; else openCash += net;
@@ -1921,6 +2024,7 @@
       let totIn = 0, totOut = 0; const inCats = {}, outCats = {};
 
       filtered.forEach(c => {
+        if (isAdjustmentEntry(c)) return;
         const cin = Number(c.cashIn) || 0; const cout = Number(c.cashOut) || 0; const cat = c.category || "বিবিধ";
         if (cat.includes("তহবিল স্থানান্তর")) return;
         if (cin > 0) { totIn += cin; inCats[cat] = (inCats[cat] || 0) + cin; }
@@ -1937,6 +2041,7 @@
 
       let closeCash = openCash, closeBank = openBank;
       filtered.forEach(c => {
+        if (isAdjustmentEntry(c)) return;
         const net = (Number(c.cashIn) || 0) - (Number(c.cashOut) || 0); const m = (c.method || "").toLowerCase();
         if (m.includes("ব্যাংক") || m.includes("bank")) closeBank += net; else closeCash += net;
       });
@@ -1974,15 +2079,16 @@
       let memSav = (state.members || []).reduce((a, b) => a + (Number(b.totalSavings) || 0), 0);
       
       // পুঞ্জীভূত মুনাফা = সমস্ত সময়ের আয় − ব্যয় (আয়-ব্যয় হিসাবের নিয়মেই, মাসের ফিল্টার ছাড়া)
-      let allTimeInc = 0, allTimeExp = 0;
+      let allTimeInc = 0, allTimeExp = 0, totalDistributed = 0;
       (state.cashbook || []).forEach(c => {
         const cat = c.category || "বিবিধ";
         if (cat.includes("তহবিল স্থানান্তর")) return;
         const cin = Number(c.cashIn) || 0, cout = Number(c.cashOut) || 0;
+        if (isAdjustmentEntry(c)) { totalDistributed += cin; return; }
         if (cin > 0 && (cat.includes("মুনাফা") || cat.includes("লাভ") || cat.includes("ফি") || cat.includes("বিক্রি") || cat.includes("আয়"))) allTimeInc += cin;
         if (cout > 0 && !cat.includes("বিনিয়োগ") && !cat.includes("ফেরত") && !cat.includes("স্থানান্তর")) allTimeExp += cout;
       });
-      let retainedSurplus = allTimeInc - allTimeExp;
+      let retainedSurplus = allTimeInc - allTimeExp - totalDistributed;
       let totalLiabilities = dirCap + memSav + retainedSurplus;
 
       document.getElementById("bs-cash-hand").innerText = formatBDT(curCash); document.getElementById("bs-bank-amount").innerText = formatBDT(curBank);
@@ -1993,6 +2099,7 @@
     }
 
     function renderCharts(dirCap, memSav) {
+      if (typeof Chart === "undefined") return; // Chart library na ashle baki render cholbe
       const pieCtx = document.getElementById("summaryPieChart");
       if (pieCtx) {
         if (pieChart) pieChart.destroy();
@@ -2008,38 +2115,45 @@
     }
 
     function openInvoiceModal() {
+      if (!requireAdmin()) return;
       document.getElementById("invoiceIsEdit").value = "false"; document.getElementById("invoiceOldVoucherId").value = "";
       document.getElementById("invoice-modal-title").innerText = "ইনভয়েস ও ভাউচার পোস্টিং"; document.getElementById("btn-save-inv").innerText = "পোস্টিং নিশ্চিত করুন";
-      const count = ((state.cashbook || []).length + 1).toString().padStart(4, '0');
+      const count = nextVoucherCount().toString().padStart(4, '0');
       document.getElementById("autoInvoiceVoucherId").value = `V-${new Date().getFullYear()}-${count}`;
-      document.getElementById("invoiceDate").value = new Date().toISOString().split('T')[0];
+      document.getElementById("invoiceDate").value = todayLocal();
       document.getElementById("invoiceAmount").value = ""; document.getElementById("invoiceParticulars").value = "";
       document.getElementById("targetAccount").value = "member";
       populatePaymentMethodDropdowns(); populatePersonDropdown(); openModal("invoice-modal");
     }
 
     function distributeAutoProfit() {
-      let actualExpense = 0, totalProfit = 0;
+      if (!requireAdmin()) return; markLocalWrite();
+      let actualExpense = 0, totalProfit = 0, alreadyDistributed = 0;
       (state.cashbook || []).forEach(c => {
         const outAmt = Number(c.cashOut) || 0; const inAmt = Number(c.cashIn) || 0; const cat = c.category || "";
+        if (isAdjustmentEntry(c)) { alreadyDistributed += inAmt; return; }
         if (outAmt > 0 && !cat.includes("বিনিয়োগ") && !cat.includes("স্থানান্তর") && !cat.includes("ফেরত")) actualExpense += outAmt;
         if (inAmt > 0 && (cat.includes("মুনাফা") || cat.includes("লাভ") || cat.includes("ফি") || cat.includes("বিক্রি"))) totalProfit += inAmt;
       });
-      const netProfit = totalProfit - actualExpense;
+      const netProfit = totalProfit - actualExpense - alreadyDistributed;
       if (netProfit <= 0) return alert("বণ্টন করার মতো যথেষ্ট নীট মুনাফা নেই!");
       if (!confirm(`মোট অর্জিত নীট মুনাফা: ৳${netProfit}\nআপনি কি পরিচালকদের মাঝে তাদের শেয়ার অনুপাত অনুযায়ী এটি বণ্টন করতে চান?`)) return;
 
       let totalCap = 0; (state.directors || []).forEach(d => totalCap += (Number(d.shareCapital) || 0));
       if (totalCap === 0) return alert("পরিচালকদের কোনো মূলধন নেই!");
 
-      const d = new Date().toISOString().split('T')[0]; const transactions = [];
-      (state.directors || []).forEach(dir => {
+      const d = todayLocal(); const transactions = [];
+      const eligibleDirs = (state.directors || []).filter(dir => (Number(dir.shareCapital) || 0) > 0);
+      let distributedSum = 0;
+      eligibleDirs.forEach((dir, idx) => {
         const cap = Number(dir.shareCapital) || 0;
         if (cap > 0) {
-          const ratio = cap / totalCap; const profitShare = Math.round(netProfit * ratio);
-          const count = ((state.cashbook || []).length + 1).toString().padStart(4, '0');
+          const ratio = cap / totalCap;
+          const profitShare = (idx === eligibleDirs.length - 1) ? (netProfit - distributedSum) : Math.round(netProfit * ratio);
+          distributedSum += profitShare;
+          const count = nextVoucherCount().toString().padStart(4, '0');
           const vNo = `V-PRF-${new Date().getFullYear()}-${count}-${dir.id}`;
-          const tx = { date: d, voucherNo: vNo, personId: dir.id, personName: dir.name, transType: "Cash In", category: "শেয়ার মূলধন জমা (মুনাফা)", particulars: "অটোমেটিক নীট মুনাফা বণ্টন", cashIn: profitShare, cashOut: 0, balance: 0, method: "মুনাফা সমন্বয় (Auto)" };
+          const tx = { date: d, voucherNo: vNo, personId: dir.id, personName: dir.name, transType: "Cash In", category: "শেয়ার মূলধন জমা", particulars: "অটোমেটিক নীট মুনাফা বণ্টন", cashIn: profitShare, cashOut: 0, balance: 0, method: "মুনাফা সমন্বয় (Auto)" };
           state.cashbook.push(tx); transactions.push(tx); dir.shareCapital += profitShare;
         }
       });
@@ -2055,17 +2169,17 @@
     function populatePaymentMethodDropdowns() {
       const invMethod = document.getElementById("invoiceMethod");
       let opts = `<option value="নগদ (Cash)">হাতে নগদ (Cash in Hand)</option>`;
-      state.bankAccounts.forEach(b => { opts += `<option value="ব্যাংক: ${b.name}">ব্যাংক: ${b.name} (${b.accNo})</option>`; });
+      state.bankAccounts.forEach(b => { opts += `<option value="ব্যাংক: ${escHtml(b.name)}">ব্যাংক: ${escHtml(b.name)} (${escHtml(b.accNo)})</option>`; });
       if (invMethod) invMethod.innerHTML = opts;
     }
 
     function populatePersonDropdown() {
       const target = document.getElementById("targetAccount").value; const sel = document.getElementById("personSelect"); const transType = document.getElementById("invoiceTransType");
       sel.innerHTML = '<option value="">-- বাছাই করুন --</option>';
-      if (target === "director") { (state.directors || []).forEach(d => { sel.innerHTML += `<option value="${d.id}" data-name="${d.name}" data-email="${d.email || ''}">${d.id} - ${d.name}</option>`; }); } 
-      else if (target === "member") { (state.members || []).forEach(m => { sel.innerHTML += `<option value="${m.id}" data-name="${m.name}" data-email="${m.email || ''}">${m.id} - ${m.name}</option>`; }); } 
-      else if (target === "investment") { transType.value = "Cash Out"; (state.investments || []).forEach(inv => { sel.innerHTML += `<option value="${inv.id}" data-name="${inv.org}">${inv.id} - ${inv.org} (${inv.sector})</option>`; }); } 
-      else if (target === "income") { transType.value = "Cash In"; sel.innerHTML += `<option value="INC_SOMITI" data-name="সমিতি সাধারণ মুনাফা তহবিল">সমিতি সাধারণ মুনাফা তহবিল</option>`; (state.investments || []).forEach(inv => { sel.innerHTML += `<option value="${inv.id}" data-name="${inv.org}">প্রকল্প মুনাফা: ${inv.org}</option>`; }); } 
+      if (target === "director") { (state.directors || []).forEach(d => { sel.innerHTML += `<option value="${escHtml(d.id)}" data-name="${escHtml(d.name)}" data-email="${escHtml(d.email || '')}">${escHtml(d.id)} - ${escHtml(d.name)}</option>`; }); } 
+      else if (target === "member") { (state.members || []).forEach(m => { sel.innerHTML += `<option value="${escHtml(m.id)}" data-name="${escHtml(m.name)}" data-email="${escHtml(m.email || '')}">${escHtml(m.id)} - ${escHtml(m.name)}</option>`; }); } 
+      else if (target === "investment") { transType.value = "Cash Out"; (state.investments || []).forEach(inv => { sel.innerHTML += `<option value="${escHtml(inv.id)}" data-name="${escHtml(inv.org)}">${escHtml(inv.id)} - ${escHtml(inv.org)} (${escHtml(inv.sector)})</option>`; }); } 
+      else if (target === "income") { transType.value = "Cash In"; sel.innerHTML += `<option value="INC_SOMITI" data-name="সমিতি সাধারণ মুনাফা তহবিল">সমিতি সাধারণ মুনাফা তহবিল</option>`; (state.investments || []).forEach(inv => { sel.innerHTML += `<option value="${escHtml(inv.id)}" data-name="${escHtml(inv.org)}">প্রকল্প মুনাফা: ${escHtml(inv.org)}</option>`; }); } 
       else if (target === "expense") { transType.value = "Cash Out"; sel.innerHTML += `<option value="EXP_OFFICE" data-name="সমিতি কার্যালয় খরচ">সমিতি কার্যালয় খরচ</option>`; }
       updateCategoryOptions();
     }
@@ -2080,8 +2194,8 @@
     function updateCategoryOptions() {
       const target = document.getElementById("targetAccount").value; const type = document.getElementById("invoiceTransType").value; const cat = document.getElementById("invoiceCategory"); cat.innerHTML = '';
       if (target === "investment") { if (type === "Cash Out") cat.innerHTML = `<option value="বিনিয়োগ বিতরণ">বিনিয়োগ বিতরণ (নতুন ফান্ড ছাড়)</option><option value="প্রকল্প সম্প্রসারণ ব্যয়">প্রকল্প সম্প্রসারণ ব্যয়</option>`; else cat.innerHTML = `<option value="বিনিয়োগ হতে মূলধন ফেরত">বিনিয়োগ হতে মূলধন ফেরত</option>`; } 
-      else if (target === "income") { let incOpts = `<option value="বিনিয়োগ হতে মাসিক মুনাফা">বিনিয়োগ হতে মাসিক মুনাফা</option>`; (state.customDropdownCategories.income || []).forEach(item => incOpts += `<option value="${item}">${item}</option>`); cat.innerHTML = incOpts; } 
-      else if (target === "expense") { let expOpts = ''; (state.customDropdownCategories.expense || []).forEach(item => expOpts += `<option value="${item}">${item}</option>`); cat.innerHTML = expOpts; } 
+      else if (target === "income") { let incOpts = `<option value="বিনিয়োগ হতে মাসিক মুনাফা">বিনিয়োগ হতে মাসিক মুনাফা</option>`; (state.customDropdownCategories.income || []).forEach(item => incOpts += `<option value="${escHtml(item)}">${escHtml(item)}</option>`); cat.innerHTML = incOpts; } 
+      else if (target === "expense") { let expOpts = ''; (state.customDropdownCategories.expense || []).forEach(item => expOpts += `<option value="${escHtml(item)}">${escHtml(item)}</option>`); cat.innerHTML = expOpts; } 
       else if (target === "director") { if (type === "Cash In") cat.innerHTML = `<option value="শেয়ার মূলধন জমা">পরিচালক শেয়ার মূলধন জমা</option>`; else cat.innerHTML = `<option value="শেয়ার মূলধন ফেরত">পরিচালক শেয়ার মূলধন ফেরত</option>`; } 
       else if (target === "member") { if (type === "Cash In") cat.innerHTML = `<option value="সদস্য মাসিক সঞ্চয়">সদস্য মাসিক সঞ্চয় (DPS)</option><option value="বিশেষ সঞ্চয় জমা">বিশেষ সঞ্চয় জমা</option>`; else cat.innerHTML = `<option value="সদস্য সঞ্চয় ফেরত">সদস্য সঞ্চয় ফেরত</option>`; }
     }
@@ -2106,23 +2220,26 @@
       if (d && cat.includes("শেয়ার")) d.shareCapital = Math.max(0, (Number(d.shareCapital) || 0) + (v.transType === "Cash In" ? -amt : amt));
     }
     function submitInvoice(e) {
-      e.preventDefault();
+      e.preventDefault(); if (!requireAdmin()) return; markLocalWrite();
       const isEdit = document.getElementById("invoiceIsEdit").value === "true"; const oldVoucherId = document.getElementById("invoiceOldVoucherId").value;
       const vNo = document.getElementById("autoInvoiceVoucherId").value; const date = document.getElementById("invoiceDate").value;
       const pId = document.getElementById("inputPersonId").value.trim(); const pName = document.getElementById("inputPersonName").value.trim();
       const tType = document.getElementById("invoiceTransType").value; const cat = document.getElementById("invoiceCategory").value;
       const amt = parseFloat(document.getElementById("invoiceAmount").value) || 0; const method = document.getElementById("invoiceMethod").value;
+      if (!(amt > 0)) return alert("টাকার পরিমাণ ঠিকমতো লিখুন।");
+      if (!pId) return alert("হিসাব/ব্যক্তি বাছাই করুন।");
+      if (!cat) return alert("খাত বাছাই করুন।");
       const note = document.getElementById("invoiceParticulars").value; let email = document.getElementById("invoiceRecipientEmail").value;
       if (!email && pId) { const _m = (state.members || []).find(x => x.id === pId); const _d = (state.directors || []).find(x => x.id === pId); email = (_m && _m.email) || (_d && _d.email) || ""; }
 
-      if (isEdit && oldVoucherId) { const oldV = (state.cashbook || []).find(x => x.voucherNo === oldVoucherId); if (oldV) { reverseInvestmentEffect(oldV); reversePersonEffect(oldV); } state.cashbook = state.cashbook.filter(x => x.voucherNo !== oldVoucherId); }
+      if (isEdit && oldVoucherId) { const _oi = (state.cashbook || []).findIndex(x => x.voucherNo === oldVoucherId); if (_oi >= 0) { reverseInvestmentEffect(state.cashbook[_oi]); reversePersonEffect(state.cashbook[_oi]); state.cashbook.splice(_oi, 1); } }
 
       state.cashbook.push({ date: date, voucherNo: vNo, personId: pId, personName: pName, transType: tType, category: cat, particulars: note, cashIn: (tType === "Cash In" ? amt : 0), cashOut: (tType === "Cash Out" ? amt : 0), balance: 0, method: method });
 
       if (pId) {
         const m = (state.members || []).find(x => x.id === pId); const d = (state.directors || []).find(x => x.id === pId); const inv = (state.investments || []).find(x => x.id === pId);
-        if (m && cat.includes("সঞ্চয়")) m.totalSavings += (tType === "Cash In" ? amt : -amt);
-        if (d && cat.includes("শেয়ার")) d.shareCapital += (tType === "Cash In" ? amt : -amt);
+        if (m && cat.includes("সঞ্চয়")) m.totalSavings = Math.max(0, (Number(m.totalSavings) || 0) + (tType === "Cash In" ? amt : -amt));
+        if (d && cat.includes("শেয়ার")) d.shareCapital = Math.max(0, (Number(d.shareCapital) || 0) + (tType === "Cash In" ? amt : -amt));
         if (inv) { if (tType === "Cash Out") inv.amount = (Number(inv.amount) || 0) + amt; else if (tType === "Cash In") { if (cat.includes("মুনাফা")) inv.profitReceived = (Number(inv.profitReceived) || 0) + amt; else if (cat.includes("মূলধন ফেরত") || cat.includes("ফেরত")) inv.amount = Math.max(0, (Number(inv.amount) || 0) - amt); } }
       }
 
@@ -2136,7 +2253,9 @@
     }
 
     function editInvoiceVoucher(vNo) {
+      if (!requireAdmin()) return;
       const v = (state.cashbook || []).find(x => x.voucherNo === vNo); if (!v) return;
+      if (isAdjustmentEntry(v)) return alert("মুনাফা বণ্টনের ভাউচার এডিট করা যাবে না। প্রয়োজনে ডিলিট করে আবার বণ্টন করুন।");
       document.getElementById("invoiceIsEdit").value = "true"; document.getElementById("invoiceOldVoucherId").value = v.voucherNo;
       document.getElementById("invoice-modal-title").innerText = `ভাউচার সংশোধন (${v.voucherNo})`; document.getElementById("btn-save-inv").innerText = "ভাউচার আপডেট করুন";
       document.getElementById("autoInvoiceVoucherId").value = v.voucherNo; document.getElementById("invoiceDate").value = v.date;
@@ -2149,9 +2268,11 @@
     }
 
     function deleteInvoiceVoucher(vNo) {
-      if (!confirm(`আপনি কি সত্যিই ভাউচার "${vNo}" মুছে ফেলতে চান?`)) return;
-      const delV = (state.cashbook || []).find(x => x.voucherNo === vNo); if (delV) { reverseInvestmentEffect(delV); reversePersonEffect(delV); }
-      state.cashbook = state.cashbook.filter(x => x.voucherNo !== vNo);
+      if (!requireAdmin()) return; markLocalWrite();
+      const dupCount = (state.cashbook || []).filter(x => x.voucherNo === vNo).length;
+      if (!confirm(`আপনি কি সত্যিই ভাউচার "${vNo}" মুছে ফেলতে চান?` + (dupCount > 1 ? `\nসতর্কতা: এই নম্বরে ${dupCount}টি ভাউচার আছে, শুধু প্রথমটি মুছবে।` : ""))) return;
+      const _di = (state.cashbook || []).findIndex(x => x.voucherNo === vNo);
+      if (_di >= 0) { reverseInvestmentEffect(state.cashbook[_di]); reversePersonEffect(state.cashbook[_di]); state.cashbook.splice(_di, 1); }
       recalculateBalances(); saveLocalSettings(); renderAll();
       if (API_URL && !API_URL.includes("your-script-id")) { const s = document.createElement('script'); s.src = `${API_URL}?action=delete_invoice&voucherNo=${encodeURIComponent(vNo)}&_t=${Date.now()}`; document.body.appendChild(s); }
       alert("✓ ভাউচার সফলভাবে ডিলিট হয়েছে!");
@@ -2173,7 +2294,8 @@
         const img = new Image();
         img.onload = function() {
           const canvas = document.createElement("canvas"); const ctx = canvas.getContext("2d"); canvas.width = 150; canvas.height = 150;
-          ctx.drawImage(img, 0, 0, 150, 150); const base64 = canvas.toDataURL("image/jpeg", 0.8);
+          const side = Math.min(img.width, img.height); const sx = (img.width - side) / 2, sy = (img.height - side) / 2;
+          ctx.drawImage(img, sx, sy, side, side, 0, 0, 150, 150); const base64 = canvas.toDataURL("image/jpeg", 0.8);
           document.getElementById("regPhotoBase64").value = base64; const p = document.getElementById("regPhotoPreview");
           p.src = base64; p.classList.remove("hidden"); document.getElementById("regPhotoPlaceholder").classList.add("hidden");
         }; img.src = e.target.result;
@@ -2184,7 +2306,7 @@
       const isDir = (type === "director");
       document.getElementById("regIsEdit").value = "false"; document.getElementById("radio-reg-director").checked = isDir; document.getElementById("radio-reg-member").checked = !isDir; toggleRegType(type);
       document.getElementById("regFullName").value = ""; document.getElementById("regMobile").value = ""; document.getElementById("regNid").value = ""; document.getElementById("regEmail").value = "";
-      document.getElementById("regJoiningDate").value = new Date().toISOString().split('T')[0]; document.getElementById("regPhotoBase64").value = "";
+      document.getElementById("regJoiningDate").value = todayLocal(); document.getElementById("regPhotoBase64").value = "";
       document.getElementById("regPhotoPreview").classList.add("hidden"); document.getElementById("regPhotoPlaceholder").classList.remove("hidden"); document.getElementById("btn-save-reg").innerText = "সংরক্ষণ করুন";
       openModal("registration-modal");
     }
@@ -2192,15 +2314,16 @@
     function toggleRegType(type) {
       const isDir = (type === "director"); document.getElementById("director-specific-box").classList.toggle("hidden", !isDir); document.getElementById("reg-modal-title").innerText = isDir ? "নতুন পরিচালক যোগ ফরম" : "নতুন সদস্য ভর্তি ফরম";
       const isEdit = document.getElementById("regIsEdit").value === "true";
-      if (!isEdit) { if (isDir) { document.getElementById("regAutoId").value = "DIR-" + ((state.directors || []).length + 1).toString().padStart(3, '0'); } else { document.getElementById("regAutoId").value = "MEM-" + ((state.members || []).length + 1).toString().padStart(4, '0'); } }
+      if (!isEdit) { if (isDir) { document.getElementById("regAutoId").value = nextAutoId("DIR-", state.directors, 3); } else { document.getElementById("regAutoId").value = nextAutoId("MEM-", state.members, 4); } }
     }
 
     function handleRegistrationSubmit(e) {
-      e.preventDefault();
+      e.preventDefault(); if (!requireAdmin()) return; markLocalWrite();
       const isEdit = document.getElementById("regIsEdit").value === "true"; const isDir = document.getElementById("radio-reg-director").checked;
       const pId = document.getElementById("regAutoId").value; const name = document.getElementById("regFullName").value.trim(); const mobile = document.getElementById("regMobile").value.trim();
       const nid = document.getElementById("regNid").value.trim(); const email = document.getElementById("regEmail").value.trim(); const jDate = document.getElementById("regJoiningDate").value;
       const desig = isDir ? document.getElementById("regDesignation").value : "সদস্য"; const photo = document.getElementById("regPhotoBase64").value;
+      if (email) { const dupEmail = [...(state.directors || []), ...(state.members || [])].some(x => x.id !== pId && x.email && String(x.email).toLowerCase() === email.toLowerCase()); if (dupEmail) return alert("এই ইমেইল দিয়ে আগেই একজন নিবন্ধিত আছেন। অন্য ইমেইল দিন।"); }
 
       if (isEdit) {
         const list = isDir ? state.directors : state.members; const target = (list || []).find(x => x.id === pId);
@@ -2218,11 +2341,11 @@
       alert("✓ প্রোফাইল সফলভাবে সংরক্ষিত হয়েছে!");
     }
 
-    function openInvestmentModal() { document.getElementById("invOrg").value = ""; document.getElementById("invRate").value = "12"; document.getElementById("invDate").value = new Date().toISOString().split('T')[0]; openModal("investment-modal"); }
+    function openInvestmentModal() { document.getElementById("invOrg").value = ""; document.getElementById("invRate").value = "12"; document.getElementById("invDate").value = todayLocal(); openModal("investment-modal"); }
 
     function handleInvestmentSubmit(e) {
-      e.preventDefault(); const org = document.getElementById("invOrg").value.trim(); const sector = document.getElementById("invSector").value;
-      const date = document.getElementById("invDate").value; const rate = parseFloat(document.getElementById("invRate").value) || 0; const invId = "INV-" + ((state.investments || []).length + 1).toString().padStart(3, '0');
+      e.preventDefault(); if (!requireAdmin()) return; markLocalWrite(); const org = document.getElementById("invOrg").value.trim(); const sector = document.getElementById("invSector").value;
+      const date = document.getElementById("invDate").value; const rate = parseFloat(document.getElementById("invRate").value) || 0; const invId = nextAutoId("INV-", state.investments, 3);
       state.investments.push({ id: invId, date: date, sector: sector, org: org, amount: 0, rate: rate, profitReceived: 0, source: "নগদ (Cash)" });
       saveLocalSettings(); closeModal("investment-modal"); renderAll();
       if (API_URL && !API_URL.includes("your-script-id")) {
@@ -2234,6 +2357,7 @@
 
     // Investment বন্ধ করা: বাকি মূলধন ব্যাংকে ফেরতের ভাউচার আগে থেকে ভরে দেওয়া হয়
     function closeInvestmentProject(invId) {
+      if (!requireAdmin()) return;
       const inv = (state.investments || []).find(x => x.id === invId); if (!inv) return;
       const remaining = Number(inv.amount) || 0;
       if (remaining <= 0) return alert("এই প্রকল্পের বিনিয়োগ ইতিমধ্যে ০, বন্ধ আছে।");
@@ -2250,6 +2374,7 @@
       document.getElementById("invoiceParticulars").value = "বিনিয়োগ বন্ধ - মূলধন ফেরত: " + inv.org;
     }
     function deleteInvestmentProject(invId) {
+      if (!requireAdmin()) return; markLocalWrite();
       if (!confirm(`আপনি কি সত্যিই ${invId} প্রকল্পটি ডিলিট করতে চান?`)) return;
       state.investments = state.investments.filter(x => x.id !== invId); saveLocalSettings(); renderAll();
       if (API_URL && !API_URL.includes("your-script-id")) { const s = document.createElement('script'); s.src = `${API_URL}?action=delete_investment&invId=${encodeURIComponent(invId)}&_t=${Date.now()}`; document.body.appendChild(s); }
@@ -2263,9 +2388,9 @@
     }
 
     function handleFundTransfer(e) {
-      e.preventDefault(); const fromAcc = document.getElementById("transferFromSelect").value; const toAcc = document.getElementById("transferToSelect").value; const amt = parseFloat(document.getElementById("transferAmount").value) || 0;
+      e.preventDefault(); if (!requireAdmin()) return; markLocalWrite(); const fromAcc = document.getElementById("transferFromSelect").value; const toAcc = document.getElementById("transferToSelect").value; const amt = parseFloat(document.getElementById("transferAmount").value) || 0;
       if (fromAcc === toAcc) return alert("উৎস ও গন্তব্য হিসাব এক হতে পারবে না!"); if (amt <= 0) return alert("সঠিক টাকার পরিমাণ দিন!");
-      const d = new Date().toISOString().split('T')[0]; const count = (state.cashbook || []).length + 1; const vNoOut = `TR-OUT-${count}`; const vNoIn = `TR-IN-${count + 1}`;
+      const d = todayLocal(); const count = nextVoucherCount(); const vNoOut = `TR-OUT-${count}`; const vNoIn = `TR-IN-${count + 1}`;
       state.cashbook.push({ date: d, voucherNo: vNoOut, personId: "TRANSFER", personName: `স্থানান্তর (${toAcc})`, transType: "Cash Out", category: "তহবিল স্থানান্তর", particulars: `${fromAcc} হতে ${toAcc} এ স্থানান্তর`, cashIn: 0, cashOut: amt, balance: 0, method: fromAcc });
       state.cashbook.push({ date: d, voucherNo: vNoIn, personId: "TRANSFER", personName: `প্রাপ্তি (${fromAcc})`, transType: "Cash In", category: "তহবিল স্থানান্তর", particulars: `${fromAcc} হতে প্রাপ্তি`, cashIn: amt, cashOut: 0, balance: 0, method: toAcc });
       recalculateBalances(); saveLocalSettings(); renderAll(); document.getElementById("transferAmount").value = "";
@@ -2286,28 +2411,39 @@
     }
 
     function handleAddNewDropdownOption(e) {
-      e.preventDefault(); const group = document.getElementById("newOptionTargetGroup").value; const name = document.getElementById("newOptionName").value.trim(); if (!name) return;
+      e.preventDefault(); if (!requireAdmin()) return; const group = document.getElementById("newOptionTargetGroup").value; const name = document.getElementById("newOptionName").value.trim(); if (!name) return;
       if (!state.customDropdownCategories[group]) state.customDropdownCategories[group] = [];
       if (state.customDropdownCategories[group].includes(name)) return alert("এই খাতটি ইতিমধ্যে তালিকায় আছে!");
       state.customDropdownCategories[group].push(name); saveLocalSettings(); document.getElementById("newOptionName").value = ""; renderSettingsDynamicCategories(); alert(`✓ "${name}" খাতটি সফলভাবে যুক্ত হয়েছে!`);
       if (API_URL && !API_URL.includes("your-script-id")) { const qp = new URLSearchParams({ action: "save_category", group: group, name: name, _t: Date.now() }); const s = document.createElement('script'); s.src = `${API_URL}?${qp.toString()}`; document.body.appendChild(s); }
     }
 
-    function deleteDropdownOption(group, idx) { const delName = (state.customDropdownCategories[group] || [])[idx]; state.customDropdownCategories[group].splice(idx, 1); saveLocalSettings(); renderSettingsDynamicCategories(); if (delName && API_URL && !API_URL.includes("your-script-id")) { const qp = new URLSearchParams({ action: "delete_category", group: group, name: delName, _t: Date.now() }); const s = document.createElement('script'); s.src = `${API_URL}?${qp.toString()}`; document.body.appendChild(s); } }
+    function deleteDropdownOption(group, idx) { if (!requireAdmin()) return; const delName = (state.customDropdownCategories[group] || [])[idx]; state.customDropdownCategories[group].splice(idx, 1); saveLocalSettings(); renderSettingsDynamicCategories(); if (delName && API_URL && !API_URL.includes("your-script-id")) { const qp = new URLSearchParams({ action: "delete_category", group: group, name: delName, _t: Date.now() }); const s = document.createElement('script'); s.src = `${API_URL}?${qp.toString()}`; document.body.appendChild(s); } }
 
+    function openLedgerById(id, isDirector) {
+      const p = ((isDirector ? state.directors : state.members) || []).find(x => x.id === id); if (!p) return;
+      openLedger(p.id, p.name, isDirector ? p.shareCapital : p.totalSavings, p.joiningDate);
+    }
     function openLedger(id, name, balance, joiningDate) {
       document.getElementById("led-name").innerText = name; document.getElementById("led-id").innerText = id; document.getElementById("led-joindate").innerText = joiningDate || '-'; document.getElementById("led-balance").innerText = formatBDT(balance);
-      const tbody = document.getElementById("ledger-table-body"); tbody.innerHTML = ''; const txs = (state.cashbook || []).filter(x => x.personId === id).sort((a,b) => new Date(a.date) - new Date(b.date));
+      const tbody = document.getElementById("ledger-table-body"); tbody.innerHTML = ''; const txs = (state.cashbook || []).filter(x => x.personId === id).sort((a,b) => (a.date || '').localeCompare(b.date || '') || (a.voucherNo || '').localeCompare(b.voucherNo || '', undefined, { numeric: true }));
       if (txs.length === 0) { tbody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-slate-400">কোনো ব্যক্তিগত লেনদেন পাওয়া যায়নি</td></tr>'; } 
-      else { let runningBal = 0; txs.forEach(t => { const inAmt = Number(t.cashIn) || 0; const outAmt = Number(t.cashOut) || 0; runningBal += (inAmt - outAmt); tbody.innerHTML += `<tr class="hover:bg-slate-50 text-xs"><td class="p-2 border font-semibold">${t.date}</td><td class="p-2 border font-mono font-bold text-indigo-700">${t.voucherNo}</td><td class="p-2 border">${t.category}</td><td class="p-2 border text-right font-bold text-emerald-600 font-mono">${inAmt > 0 ? formatBDT(inAmt) : '-'}</td><td class="p-2 border text-right font-bold text-rose-600 font-mono">${outAmt > 0 ? formatBDT(outAmt) : '-'}</td><td class="p-2 border text-right font-bold font-mono">${formatBDT(runningBal)}</td></tr>`; }); }
+      else { let runningBal = 0; txs.forEach(t => { const inAmt = Number(t.cashIn) || 0; const outAmt = Number(t.cashOut) || 0; runningBal += (inAmt - outAmt); tbody.innerHTML += `<tr class="hover:bg-slate-50 text-xs"><td class="p-2 border font-semibold">${escHtml(t.date)}</td><td class="p-2 border font-mono font-bold text-indigo-700">${escHtml(t.voucherNo)}</td><td class="p-2 border">${escHtml(t.category)}</td><td class="p-2 border text-right font-bold text-emerald-600 font-mono">${inAmt > 0 ? formatBDT(inAmt) : '-'}</td><td class="p-2 border text-right font-bold text-rose-600 font-mono">${outAmt > 0 ? formatBDT(outAmt) : '-'}</td><td class="p-2 border text-right font-bold font-mono">${formatBDT(runningBal)}</td></tr>`; }); }
       switchView('ledger');
     }
 
-    function openAddNoticeModal() { document.getElementById("noticeTitle").value = ""; document.getElementById("noticeDate").value = new Date().toISOString().split('T')[0]; document.getElementById("noticeRef").value = `আআসম/${new Date().getFullYear()}/${((state.notices || []).length + 1).toString().padStart(2, '0')}`; document.getElementById("noticeContent").value = ""; openModal("notice-modal"); }
-    function handleNoticeSubmit(e) { e.preventDefault(); const title = document.getElementById("noticeTitle").value.trim(); const date = document.getElementById("noticeDate").value; const ref = document.getElementById("noticeRef").value.trim(); const content = document.getElementById("noticeContent").value.trim(); const signatory = document.getElementById("noticeSignatory").value.trim(); const nid = "NOT-" + Date.now().toString().slice(-4); state.notices.unshift({ id: nid, title, date, ref, content, signatory }); saveLocalSettings(); closeModal("notice-modal"); renderNotices(); if (API_URL && !API_URL.includes("your-script-id")) { const qp = new URLSearchParams({ action: "save_notice", noticeId: nid, title: title, date: date, ref: ref, content: content, signatory: signatory, _t: Date.now() }); const s = document.createElement('script'); s.src = `${API_URL}?${qp.toString()}`; document.body.appendChild(s); } alert("✓ নোটিশ সফলভাবে প্রকাশ করা হয়েছে!"); }
+    function openAddNoticeModal() { document.getElementById("noticeTitle").value = ""; document.getElementById("noticeDate").value = todayLocal(); document.getElementById("noticeRef").value = `আআসম/${new Date().getFullYear()}/${((state.notices || []).length + 1).toString().padStart(2, '0')}`; document.getElementById("noticeContent").value = ""; openModal("notice-modal"); }
+    function handleNoticeSubmit(e) { e.preventDefault(); if (!requireAdmin()) return; const title = document.getElementById("noticeTitle").value.trim(); const date = document.getElementById("noticeDate").value; const ref = document.getElementById("noticeRef").value.trim(); const content = document.getElementById("noticeContent").value.trim(); const signatory = document.getElementById("noticeSignatory").value.trim(); const nid = nextAutoId("NOT-", state.notices, 2); state.notices.unshift({ id: nid, title, date, ref, content, signatory }); saveLocalSettings(); closeModal("notice-modal"); renderNotices(); if (API_URL && !API_URL.includes("your-script-id")) { const qp = new URLSearchParams({ action: "save_notice", noticeId: nid, title: title, date: date, ref: ref, content: content, signatory: signatory, _t: Date.now() }); const s = document.createElement('script'); s.src = `${API_URL}?${qp.toString()}`; document.body.appendChild(s); } alert("✓ নোটিশ সফলভাবে প্রকাশ করা হয়েছে!"); }
     function viewNoticeOnLetterhead(id) { const n = (state.notices || []).find(x => x.id === id); if (!n) return; document.getElementById("np-ref").innerText = n.ref || '-'; document.getElementById("np-date").innerText = n.date || '-'; document.getElementById("np-title").innerText = n.title || ''; document.getElementById("np-content").innerText = n.content || ''; document.getElementById("np-signatory").innerText = n.signatory || 'সভাপতি'; openModal("notice-pad-modal"); }
-    function renderNotices() { const box = document.getElementById("notices-list-container"); if (!box) return; box.innerHTML = ''; (state.notices || []).forEach(n => { box.innerHTML += `<div class="p-5 bg-white border rounded-2xl shadow-sm space-y-3 hover:border-indigo-300 transition"><div class="flex flex-col sm:flex-row justify-between sm:items-center gap-2 border-b pb-2"><div><span class="inline-block px-2.5 py-0.5 rounded text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200 mb-1">স্মারক: ${n.ref || '-'}</span><h4 class="font-bold text-slate-800 text-sm">${n.title}</h4></div><span class="text-xs text-slate-400 font-semibold"><i class="fa-regular fa-calendar mr-1"></i>${n.date}</span></div><p class="text-xs text-slate-600 leading-relaxed line-clamp-3">${n.content}</p><div class="flex justify-between items-center pt-1"><span class="text-[11px] font-bold text-slate-500"><i class="fa-solid fa-signature mr-1"></i>${n.signatory}</span><button onclick="viewNoticeOnLetterhead('${n.id}')" class="px-3.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-xl text-xs font-bold border border-indigo-200 flex items-center gap-1.5 cursor-pointer"><i class="fa-solid fa-file-lines"></i> প্যাডে দেখুন ও প্রিন্ট করুন</button></div></div>`; }); }
+    function renderNotices() { const box = document.getElementById("notices-list-container"); if (!box) return; box.innerHTML = ''; const _isAdmin = currentUser && currentUser.role === "ADMIN"; (state.notices || []).forEach(n => { box.innerHTML += `<div class="p-5 bg-white border rounded-2xl shadow-sm space-y-3 hover:border-indigo-300 transition"><div class="flex flex-col sm:flex-row justify-between sm:items-center gap-2 border-b pb-2"><div><span class="inline-block px-2.5 py-0.5 rounded text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200 mb-1">স্মারক: ${escHtml(n.ref || '-')}</span><h4 class="font-bold text-slate-800 text-sm">${escHtml(n.title)}</h4></div><span class="text-xs text-slate-400 font-semibold"><i class="fa-regular fa-calendar mr-1"></i>${escHtml(n.date)}</span></div><p class="text-xs text-slate-600 leading-relaxed line-clamp-3 whitespace-pre-line">${escHtml(n.content)}</p><div class="flex justify-between items-center pt-1"><span class="text-[11px] font-bold text-slate-500"><i class="fa-solid fa-signature mr-1"></i>${escHtml(n.signatory)}</span>${_isAdmin ? `<button onclick="deleteNotice('${n.id}')" title="নোটিশ ডিলিট" class="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-xl text-xs font-bold border border-rose-200 cursor-pointer"><i class="fa-solid fa-trash-can"></i></button>` : ''}<button onclick="viewNoticeOnLetterhead('${n.id}')" class="px-3.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-xl text-xs font-bold border border-indigo-200 flex items-center gap-1.5 cursor-pointer"><i class="fa-solid fa-file-lines"></i> প্যাডে দেখুন ও প্রিন্ট করুন</button></div></div>`; }); }
 
+    function deleteNotice(id) {
+      if (!requireAdmin()) return;
+      if (!confirm("এই নোটিশটি ডিলিট করতে চান?")) return;
+      state.notices = (state.notices || []).filter(n => n.id !== id);
+      saveLocalSettings(); renderNotices();
+      if (API_URL && !API_URL.includes("your-script-id")) { const s = document.createElement('script'); s.src = `${API_URL}?action=delete_notice&noticeId=${encodeURIComponent(id)}&_t=${Date.now()}`; document.body.appendChild(s); }
+    }
     function calcInput(char) { if (calcExpression === "0" && !isNaN(char)) calcExpression = char; else calcExpression += char; document.getElementById("calc-display").innerText = calcExpression; }
     function calcClear() { calcExpression = "0"; document.getElementById("calc-display").innerText = "0"; }
     function calcBackspace() { calcExpression = calcExpression.length > 1 ? calcExpression.slice(0, -1) : "0"; document.getElementById("calc-display").innerText = calcExpression; }
